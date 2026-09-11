@@ -91,7 +91,7 @@ export function FilterPanel({
     <Button
       variant={activeCount > 0 ? "secondary" : "outline"}
       size="sm"
-      className="h-8 gap-1.5"
+      className="h-9 gap-1.5 sm:h-8"
     >
       <Filter className="size-3.5" />
       Filters
@@ -265,7 +265,7 @@ function FilterPanelBody({
           <div className="flex gap-2">
             <Input
               id="filter-name"
-              className="h-8"
+              className="h-9 sm:h-8"
               placeholder="e.g. Low stock electronics"
               value={saveName}
               onChange={(event) => setSaveName(event.target.value)}
@@ -273,7 +273,7 @@ function FilterPanelBody({
             />
             <Button
               size="sm"
-              className="h-8"
+              className="h-9 sm:h-8"
               disabled={!saveName.trim() || save.isPending}
               onClick={() => save.mutate()}
             >
@@ -298,7 +298,7 @@ function FilterPanelBody({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-2">
-          <Button variant="ghost" size="sm" className="h-8" onClick={onClear}>
+          <Button variant="ghost" size="sm" className="h-9 sm:h-8" onClick={onClear}>
             Clear
           </Button>
           <Button
@@ -311,7 +311,7 @@ function FilterPanelBody({
             Save filter
           </Button>
         </div>
-        <Button size="sm" className="h-8" onClick={() => onApply(draft)}>
+        <Button size="sm" className="h-9 sm:h-8" onClick={() => onApply(draft)}>
           Apply filters
         </Button>
       </div>

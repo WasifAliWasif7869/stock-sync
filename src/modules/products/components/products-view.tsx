@@ -9,7 +9,8 @@ import type {
   SortingState,
   VisibilityState,
 } from "@tanstack/react-table";
-import { Package, Plus, Search, X } from "lucide-react";
+import { Eye, EyeOff, ImageIcon, Package, Plus, Search, X } from "lucide-react";
+import Image from "next/image";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { decodeFilter } from "@/lib/filters/url";
@@ -20,8 +21,13 @@ import { useProducts } from "@/modules/products/api";
 import type { ProductListItem } from "@/modules/products/types";
 import {
   PRODUCT_COLUMN_LABELS,
+  ProductRowActions,
   buildProductColumns,
 } from "@/modules/products/components/product-columns";
+import { StockBadge } from "@/modules/products/components/stock-badge";
+import { MobileCard } from "@/components/shared/mobile-card";
+import { Badge } from "@/components/ui/badge";
+import { formatMoney } from "@/lib/format";
 import { ProductBulkBar } from "@/modules/products/components/product-bulk-bar";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
@@ -140,22 +146,23 @@ export function ProductsView() {
     onError: (error) => toast.error(error.message),
   });
 
-  const columns = useMemo(
-    () =>
-      buildProductColumns({
-        canSeeCost,
-        canUpdate,
-        canDelete,
-        currencySymbol,
-        onToggleVisibility: (product) => toggleVisibility.mutate(product),
-        onArchive: setPendingArchive,
-        onDelete: setPendingDelete,
-        onDuplicate: (product) =>
-          router.push(`/dashboard/products/new?duplicateFrom=${product.id}`),
-      }),
+  const columnOptions = useMemo(
+    () => ({
+      canSeeCost,
+      canUpdate,
+      canDelete,
+      currencySymbol,
+      onToggleVisibility: (product: ProductListItem) => toggleVisibility.mutate(product),
+      onArchive: setPendingArchive,
+      onDelete: setPendingDelete,
+      onDuplicate: (product: ProductListItem) =>
+        router.push(`/dashboard/products/new?duplicateFrom=${product.id}`),
+    }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [canSeeCost, canUpdate, canDelete, currencySymbol],
   );
+
+  const columns = useMemo(() => buildProductColumns(columnOptions), [columnOptions]);
 
   const sorting: SortingState = [{ id: state.sort, desc: state.direction === "desc" }];
 
@@ -213,6 +220,63 @@ export function ProductsView() {
         rowSelection={rowSelection}
         onRowSelectionChange={setRowSelection}
         enableRowSelection={can("product.bulk")}
+        renderMobileRow={(product, { selected, onSelectedChange }) => (
+          <MobileCard
+            href={`/dashboard/products/${product.id}`}
+            selected={selected}
+            onSelectedChange={onSelectedChange}
+            selectLabel={`Select ${product.name}`}
+            leading={
+              <div className="relative size-11 shrink-0 overflow-hidden rounded border bg-muted/40">
+                {product.primaryImageUrl ? (
+                  <Image
+                    src={product.primaryImageUrl}
+                    alt=""
+                    fill
+                    sizes="44px"
+                    className="object-cover"
+                    unoptimized
+                  />
+                ) : (
+                  <div className="flex size-full items-center justify-center">
+                    <ImageIcon className="size-4 text-muted-foreground" />
+                  </div>
+                )}
+              </div>
+            }
+            title={product.name}
+            subtitle={`${product.sku}${product.category ? ` · ${product.category.name}` : ""}`}
+            amount={formatMoney(product.sellingPrice, currencySymbol)}
+            amountCaption={
+              canSeeCost && product.purchaseCost
+                ? `cost ${formatMoney(product.purchaseCost, currencySymbol)}`
+                : undefined
+            }
+            badges={
+              <>
+                <StockBadge
+                  status={product.stockStatus}
+                  stock={product.stock}
+                  showQuantity
+                />
+                <Badge variant={product.isPublic ? "info" : "outline"} className="gap-1">
+                  {product.isPublic ? (
+                    <Eye className="size-3" />
+                  ) : (
+                    <EyeOff className="size-3" />
+                  )}
+                  {product.isPublic ? "Public" : "Private"}
+                </Badge>
+                {product.isArchived ? (
+                  <Badge variant="secondary">Archived</Badge>
+                ) : !product.isActive ? (
+                  <Badge variant="outline">Inactive</Badge>
+                ) : null}
+              </>
+            }
+            actions={<ProductRowActions product={product} options={columnOptions} />}
+          />
+        )}
         page={state.page}
         pageSize={state.pageSize}
         pageCount={query.data?.pageCount ?? 1}
@@ -257,10 +321,10 @@ export function ProductsView() {
         toolbar={
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="relative min-w-[200px] flex-1">
+              <div className="relative w-full sm:min-w-[200px] sm:flex-1">
                 <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  className="h-8 pl-8"
+                  className="h-9 pl-8 sm:h-8"
                   placeholder="Search name, SKU, barcode…"
                   value={searchTerm}
                   onChange={(event) => setSearchTerm(event.target.value)}
@@ -278,7 +342,10 @@ export function ProductsView() {
                 value={state.stock}
                 onValueChange={(value) => setState({ stock: value })}
               >
-                <SelectTrigger size="sm" className="h-8 w-[130px]">
+                <SelectTrigger
+                  size="sm"
+                  className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[130px] sm:min-w-0 sm:flex-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -293,7 +360,10 @@ export function ProductsView() {
                 value={state.status}
                 onValueChange={(value) => setState({ status: value })}
               >
-                <SelectTrigger size="sm" className="h-8 w-[120px]">
+                <SelectTrigger
+                  size="sm"
+                  className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[120px] sm:min-w-0 sm:flex-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -308,7 +378,10 @@ export function ProductsView() {
                 value={state.visibility}
                 onValueChange={(value) => setState({ visibility: value })}
               >
-                <SelectTrigger size="sm" className="h-8 w-[120px]">
+                <SelectTrigger
+                  size="sm"
+                  className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[120px] sm:min-w-0 sm:flex-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -330,7 +403,7 @@ export function ProductsView() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-8"
+                  className="h-9 sm:h-8"
                   onClick={() => {
                     setSearchTerm("");
                     reset();

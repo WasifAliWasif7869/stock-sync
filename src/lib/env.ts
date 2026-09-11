@@ -6,10 +6,24 @@ const required = (key: string, fallback?: string): string => {
   return value;
 };
 
-const optional = (key: string): string | undefined => {
-  const value = process.env[key];
-  return value === "" ? undefined : value;
+const optional = (...keys: string[]): string | undefined => {
+  for (const key of keys) {
+    const value = process.env[key];
+    if (value !== undefined && value !== "") return value;
+  }
+  return undefined;
 };
+
+/**
+ * `<account>.r2.cloudflarestorage.com` is the authenticated S3 API, not a public
+ * origin — anonymous reads there fail. Treating it as a public base URL would
+ * produce image links that 400 for every visitor, so it is ignored and files are
+ * streamed through the app instead.
+ */
+const isS3ApiEndpoint = (url: string): boolean =>
+  /\.r2\.cloudflarestorage\.com/i.test(url);
+
+let warnedAboutEndpoint = false;
 
 export const env = {
   get databaseUrl() {
@@ -38,10 +52,27 @@ export const env = {
       return optional("R2_SECRET_ACCESS_KEY");
     },
     get bucket() {
-      return optional("R2_BUCKET_NAME");
+      // R2_BUCKET is accepted too — it is what the Cloudflare dashboard calls it.
+      return optional("R2_BUCKET_NAME", "R2_BUCKET");
     },
     get publicUrl() {
-      return (process.env.R2_PUBLIC_URL ?? "").replace(/\/$/, "");
+      const raw = (optional("R2_PUBLIC_URL", "R2_PUBLIC_BASE_URL") ?? "").replace(
+        /\/$/,
+        "",
+      );
+      if (!raw) return "";
+      if (isS3ApiEndpoint(raw)) {
+        if (!warnedAboutEndpoint) {
+          warnedAboutEndpoint = true;
+          console.warn(
+            "[storage] R2 public URL points at the S3 API endpoint, which is not " +
+              "publicly readable. Falling back to serving files through /api/files. " +
+              "Set it to your r2.dev subdomain or custom domain to serve from the CDN.",
+          );
+        }
+        return "";
+      }
+      return raw;
     },
     get endpoint() {
       return optional("R2_ENDPOINT");

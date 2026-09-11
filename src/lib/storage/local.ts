@@ -1,12 +1,25 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 import type {
   SignedUpload,
   SignedUploadInput,
   StorageService,
   StoredObject,
+  StoredObjectBody,
   UploadInput,
 } from "@/lib/storage/types";
+
+const MIME_TYPES: Record<string, string> = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".gif": "image/gif",
+  ".pdf": "application/pdf",
+};
 
 const ROOT = path.join(process.cwd(), ".uploads");
 
@@ -42,6 +55,31 @@ export const localStorage: StorageService = {
 
   async deleteMany(keys: string[]): Promise<void> {
     await Promise.all(keys.filter(Boolean).map((key) => localStorage.delete(key)));
+  },
+
+  async getObject(key: string): Promise<StoredObjectBody | null> {
+    let target: string;
+    try {
+      target = resolve(key);
+    } catch {
+      return null;
+    }
+
+    try {
+      const info = await stat(target);
+      if (!info.isFile()) return null;
+      return {
+        body: Readable.toWeb(
+          createReadStream(target),
+        ) as ReadableStream<Uint8Array>,
+        contentType:
+          MIME_TYPES[path.extname(target).toLowerCase()] ?? "application/octet-stream",
+        contentLength: info.size,
+        lastModified: info.mtime,
+      };
+    } catch {
+      return null;
+    }
   },
 
   getUrl(key: string | null | undefined): string | null {

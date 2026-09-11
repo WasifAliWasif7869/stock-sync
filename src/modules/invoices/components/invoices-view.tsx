@@ -18,6 +18,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -249,6 +251,29 @@ export function InvoicesView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(invoice) => (
+          <MobileCard
+            href={`/dashboard/invoices/${invoice.id}`}
+            title={invoice.customer?.name ?? "Walk-in customer"}
+            subtitle={`${invoice.number} · issued ${formatDate(invoice.issueDate)}`}
+            amount={formatMoney(invoice.total, currencySymbol)}
+            amountCaption={
+              Number(invoice.dueAmount) > 0
+                ? `balance ${formatMoney(invoice.dueAmount, currencySymbol)}`
+                : undefined
+            }
+            badges={
+              <>
+                <InvoiceStatusBadge status={invoice.status} />
+                {invoice.dueDate ? (
+                  <Badge variant={invoice.isOverdue ? "destructive" : "outline"}>
+                    due {formatDate(invoice.dueDate)}
+                  </Badge>
+                ) : null}
+              </>
+            }
+          />
+        )}
         emptyState={
           <EmptyState
             icon={FileText}
@@ -258,29 +283,32 @@ export function InvoicesView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search invoice or customer…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
               />
             </div>
-            <div className="w-[220px]">
+            <div className="w-full sm:w-[220px]">
               <PartyCombobox
                 kind="customer"
                 value={state.customerId || null}
                 onChange={(value) => setState({ customerId: value ?? "" })}
                 placeholder="All customers"
-                className="h-8"
+                className="h-9 sm:h-8"
               />
             </div>
             <Select
               value={state.status}
               onValueChange={(value) => setState({ status: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[140px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[140px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

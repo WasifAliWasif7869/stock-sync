@@ -18,6 +18,7 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 import { UserMenu } from "@/components/layout/user-menu";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -83,6 +84,9 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="border-t">
+        <div className="group-data-[collapsible=icon]:hidden">
+          <InstallPrompt />
+        </div>
         <UserMenu />
       </SidebarFooter>
       <SidebarRail />

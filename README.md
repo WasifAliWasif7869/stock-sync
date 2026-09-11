@@ -14,6 +14,87 @@ useful parts of an ERP without the weight of one.
   each with a date range, CSV export and print view
 - **Public catalog** at `/products` showing only products explicitly marked public
 - **Roles & permissions** enforced server-side on every request
+- **Installable PWA** with a phone-first admin UI — tab bar, card lists and an
+  offline shell
+
+## Install it on a phone
+
+StockSync is a progressive web app. Open it in a browser and install it:
+
+- **Android / Chrome / Edge** — an "Install StockSync" prompt appears in the
+  sidebar, or use the browser's _Install app_ menu item.
+- **iOS / Safari** — tap **Share → Add to Home Screen**. The in-app prompt walks
+  you through it.
+- **Desktop Chrome / Edge** — the install icon in the address bar.
+
+Installed, it runs full screen with its own icon, opens on the dashboard, and
+offers shortcuts straight to **New sale**, **Products** and **Inventory** from a
+long-press on the app icon.
+
+### What works offline
+
+Deliberately, not much — and that is the point. StockSync caches its own shell,
+build assets and product images, so an app that is already open stays responsive
+and a dropped connection shows a clear _No connection_ screen instead of a
+browser error. **No page HTML and no API response is ever cached**, so nothing
+with customer, pricing or profit data can be read back from a device that is
+offline or signed out, and nobody can be shown a stale figure and believe it is
+current. A persistent bar warns while the device is offline so a sale is never
+recorded into the void.
+
+The service worker (`public/sw.js`) is registered in production builds only. To
+exercise it locally:
+
+```bash
+npm run build && npm run start      # then install / test at localhost:3000
+```
+
+Set `NEXT_PUBLIC_ENABLE_SW=true` to register it during `npm run dev` too. When it
+is disabled the registrar actively unregisters any worker left behind by an
+earlier production build, so development never serves stale assets.
+
+Bump `VERSION` at the top of `public/sw.js` whenever you change caching rules —
+old caches are dropped on activation and open tabs pick the new worker up.
+
+### If the app ever loads unstyled
+
+Two causes, both easy to spot:
+
+1. **Something else is already on port 3000.** `next dev` silently moves to 3001,
+   so the browser is talking to whatever held 3000 — often a forgotten
+   `npm run start`. Next renames its process, so kill it by the right name:
+
+   ```bash
+   pkill -f "next-server"; pkill -f "next dev"
+   lsof -ti:3000 | xargs kill -9      # only if something still holds it
+   npm run dev
+   ```
+
+   Check the startup banner actually says `http://localhost:3000`.
+
+2. **A service worker left over from a production build.** `localhost` is one
+   origin for both dev and production, so a worker installed while testing
+   `npm run start` keeps controlling the origin. The registrar detects this and
+   unregisters it, clears its caches and reloads once — so a single refresh fixes
+   it. To clear it by hand: DevTools → Application → Service workers →
+   _Unregister_, then Storage → _Clear site data_.
+
+## Mobile
+
+The admin app is built for a phone, not merely shrunk to fit:
+
+- A **bottom tab bar** (Home, Products, Stock, Sales, More) with a raised _Sell_
+  button, and the full sidebar one tap away behind **More**.
+- Every data table **becomes a card list below `md`** — product, sale, purchase,
+  invoice, payment, customer, vendor, expense, inventory, stock-movement and
+  audit rows all get a readable stacked layout instead of a sideways scroll.
+- Sale and purchase **line items become cards** with labelled number pads, so
+  recording a sale on a phone is genuinely workable.
+- Filters and the advanced filter builder open in a **bottom sheet**.
+- Inputs are 16px on iOS (no zoom-on-focus), controls grow to comfortable touch
+  targets, and **safe-area insets** are respected top and bottom for notched
+  devices.
+- Pinch-zoom is left enabled — capping it would fail WCAG 1.4.4.
 
 ## Stack
 
@@ -89,20 +170,38 @@ session and permission checks.
 
 ## Cloudflare R2
 
-1. Create a bucket and an **S3 API token** with object read/write on it.
-2. Fill in `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`,
-   `R2_BUCKET_NAME`.
-3. Set `R2_PUBLIC_URL` to the bucket's public `r2.dev` URL or your custom domain,
-   and add that hostname to `images.remotePatterns` in `next.config.ts` if it is
-   not already matched.
+1. Create a bucket and an **S3 API token** scoped to it with object read/write.
+2. Fill in `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and
+   `R2_BUCKET_NAME` (`R2_BUCKET` is accepted too).
+3. `R2_PUBLIC_URL` is **optional** — see below.
 
-Credentials never reach the browser: uploads post to `/api/uploads`, which
-validates type, size and image dimensions before writing through the
-`StorageService` abstraction (`src/lib/storage/`). A presigned-upload route
-(`/api/uploads/signed`) is available for large files.
+That is enough. Files upload to R2 and are served back through `/api/files/...`,
+streamed with the account's own credentials, so **the bucket stays private**.
 
-With no R2 configuration the app writes to `.uploads/` and serves files from
-`/api/files/...`, which is fine for a single-server deployment.
+### About `R2_PUBLIC_URL`
+
+Set it only to a genuinely public origin — your **r2.dev subdomain**
+(`https://pub-xxxx.r2.dev`, enable _Public Development URL_ on the bucket) or a
+**custom domain**. Product images are then served straight from Cloudflare's CDN
+instead of through the app, which is faster and cheaper at scale.
+
+> Do **not** use `https://<account-id>.r2.cloudflarestorage.com` here. That is
+> the authenticated S3 API, not a public origin — anonymous requests to it return
+> `400`, so every image would break. The app detects this value, warns, and falls
+> back to serving through `/api/files`.
+
+If you set a custom domain, add its hostname to `images.remotePatterns` in
+`next.config.ts`.
+
+### How uploads work
+
+Credentials never reach the browser. Uploads post to `/api/uploads`, which checks
+the session and permission, validates MIME type, file size and image dimensions,
+then writes through the `StorageService` abstraction (`src/lib/storage/`). A
+presigned-upload route (`/api/uploads/signed`) is available for large files.
+
+With no R2 configuration at all the app writes to `.uploads/` on disk and serves
+from the same `/api/files/...` route — fine for a single-server deployment.
 
 ---
 
@@ -188,9 +287,10 @@ src/
     api/                    REST endpoints, all permission-checked
   components/
     ui/                     shadcn/ui primitives
-    shared/                 data table, filters, dialogs, uploader…
-    layout/                 sidebar, header, command palette, session context
+    shared/                 data table, mobile cards, dialogs, uploader…
+    layout/                 sidebar, header, mobile tab bar, command palette
     filters/                advanced filter builder
+    pwa/                    service worker registrar, install prompt, offline UI
   lib/
     auth/                   password hashing, database-backed sessions
     filters/                filter schema, registry and safe Prisma builder
@@ -203,6 +303,9 @@ src/
 prisma/
   schema.prisma             data model
   seed.ts                   demo data
+public/
+  sw.js                     service worker
+  icons/                    PWA icons (any + maskable)
 ```
 
 Each module keeps its own `schemas.ts` (Zod), `service.ts` (business logic, the

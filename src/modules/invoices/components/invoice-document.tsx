@@ -14,7 +14,7 @@ export function InvoiceDocument({ data }: { data: InvoiceDocumentData }) {
   const due = Number(invoice.dueAmount);
 
   return (
-    <article className="mx-auto w-full max-w-[210mm] bg-white p-8 text-[13px] text-neutral-900 print:p-0 print:text-[11px]">
+    <article className="mx-auto w-full max-w-[210mm] bg-white p-4 text-[13px] text-neutral-900 sm:p-8 print:p-0 print:text-[11px]">
       <header className="flex flex-wrap items-start justify-between gap-6 border-b border-neutral-200 pb-6">
         <div className="flex items-start gap-3">
           {business.logoUrl ? (
@@ -120,51 +120,53 @@ export function InvoiceDocument({ data }: { data: InvoiceDocumentData }) {
         ) : null}
       </section>
 
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="border-y border-neutral-200 bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500">
-            <th className="py-2 pr-2 font-semibold">#</th>
-            <th className="py-2 pr-2 font-semibold">Description</th>
-            <th className="py-2 pr-2 text-right font-semibold">Qty</th>
-            <th className="py-2 pr-2 text-right font-semibold">Unit price</th>
-            <th className="py-2 pr-2 text-right font-semibold">Discount</th>
-            <th className="py-2 text-right font-semibold">Amount</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item, index) => (
-            <tr key={item.id} className="border-b border-neutral-100 align-top">
-              <td className="py-2 pr-2 text-neutral-500">{index + 1}</td>
-              <td className="py-2 pr-2">
-                <p className="font-medium">{item.name}</p>
-                <p className="font-mono text-[11px] text-neutral-500">{item.sku}</p>
-              </td>
-              <td className="py-2 pr-2 text-right tabular-nums">
-                {formatQuantity(item.quantity)}{" "}
-                <span className="text-[11px] text-neutral-500">
-                  {item.unit.toLowerCase()}
-                </span>
-              </td>
-              <td className="py-2 pr-2 text-right tabular-nums">
-                {formatMoney(item.unitPrice, symbol)}
-              </td>
-              <td className="py-2 pr-2 text-right tabular-nums text-neutral-500">
-                {Number(item.discount) > 0 ? formatMoney(item.discount, symbol) : "—"}
-              </td>
-              <td className="py-2 text-right font-medium tabular-nums">
-                {formatMoney(item.total, symbol)}
-              </td>
+      <div className="-mx-1 overflow-x-auto px-1">
+        <table className="w-full min-w-[30rem] border-collapse">
+          <thead>
+            <tr className="border-y border-neutral-200 bg-neutral-50 text-left text-xs uppercase tracking-wide text-neutral-500">
+              <th className="py-2 pr-2 font-semibold">#</th>
+              <th className="py-2 pr-2 font-semibold">Description</th>
+              <th className="py-2 pr-2 text-right font-semibold">Qty</th>
+              <th className="py-2 pr-2 text-right font-semibold">Unit price</th>
+              <th className="py-2 pr-2 text-right font-semibold">Discount</th>
+              <th className="py-2 text-right font-semibold">Amount</th>
             </tr>
-          ))}
-          {items.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="py-6 text-center text-neutral-500">
-                This invoice has no line items.
-              </td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={item.id} className="border-b border-neutral-100 align-top">
+                <td className="py-2 pr-2 text-neutral-500">{index + 1}</td>
+                <td className="py-2 pr-2">
+                  <p className="font-medium">{item.name}</p>
+                  <p className="font-mono text-[11px] text-neutral-500">{item.sku}</p>
+                </td>
+                <td className="py-2 pr-2 text-right tabular-nums">
+                  {formatQuantity(item.quantity)}{" "}
+                  <span className="text-[11px] text-neutral-500">
+                    {item.unit.toLowerCase()}
+                  </span>
+                </td>
+                <td className="py-2 pr-2 text-right tabular-nums">
+                  {formatMoney(item.unitPrice, symbol)}
+                </td>
+                <td className="py-2 pr-2 text-right tabular-nums text-neutral-500">
+                  {Number(item.discount) > 0 ? formatMoney(item.discount, symbol) : "—"}
+                </td>
+                <td className="py-2 text-right font-medium tabular-nums">
+                  {formatMoney(item.total, symbol)}
+                </td>
+              </tr>
+            ))}
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-neutral-500">
+                  This invoice has no line items.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
 
       <section className="mt-6 flex justify-end">
         <dl className="w-full max-w-xs space-y-1.5">

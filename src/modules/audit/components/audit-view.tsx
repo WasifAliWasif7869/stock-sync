@@ -11,6 +11,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -163,6 +164,17 @@ export function AuditView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(entry) => (
+          <MobileCard
+            title={entry.summary ?? `${entry.action} · ${entry.entity}`}
+            subtitle={`${entry.user?.name ?? "System"} · ${formatDateTime(entry.createdAt)}`}
+            badges={
+              <Badge variant="outline" className="font-mono text-[10px]">
+                {entry.action}
+              </Badge>
+            }
+          />
+        )}
         emptyState={
           <EmptyState
             icon={ScrollText}
@@ -172,10 +184,10 @@ export function AuditView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search action, entity, user…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -185,7 +197,10 @@ export function AuditView() {
               value={state.entity}
               onValueChange={(value) => setState({ entity: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[160px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[160px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

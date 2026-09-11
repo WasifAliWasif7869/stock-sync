@@ -247,65 +247,73 @@ export function buildProductColumns(
       enableHiding: false,
       meta: { width: "48px", align: "right" },
       header: "",
-      cell: ({ row }) => {
-        const product = row.original;
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="size-7">
-                <MoreHorizontal className="size-4" />
-                <span className="sr-only">Actions for {product.name}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuItem asChild>
-                <Link href={`/dashboard/products/${product.id}`}>
-                  <Pencil className="size-4" />
-                  {options.canUpdate ? "Edit" : "View"}
-                </Link>
-              </DropdownMenuItem>
-              {options.canUpdate ? (
-                <>
-                  <DropdownMenuItem onSelect={() => options.onDuplicate(product)}>
-                    <Copy className="size-4" />
-                    Duplicate
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => options.onToggleVisibility(product)}>
-                    {product.isPublic ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
-                    )}
-                    Make {product.isPublic ? "private" : "public"}
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-              {options.canDelete ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => options.onArchive(product)}>
-                    {product.isArchived ? (
-                      <ArchiveRestore className="size-4" />
-                    ) : (
-                      <Archive className="size-4" />
-                    )}
-                    {product.isArchived ? "Restore" : "Archive"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => options.onDelete(product)}
-                  >
-                    <Trash2 className="size-4" />
-                    Delete
-                  </DropdownMenuItem>
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-      },
+      cell: ({ row }) => <ProductRowActions product={row.original} options={options} />,
     },
   );
 
   return columns;
+}
+
+/** Shared by the desktop table and the mobile card list. */
+export function ProductRowActions({
+  product,
+  options,
+}: {
+  product: ProductListItem;
+  options: ProductColumnOptions;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-8 md:size-7">
+          <MoreHorizontal className="size-4" />
+          <span className="sr-only">Actions for {product.name}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem asChild>
+          <Link href={`/dashboard/products/${product.id}`}>
+            <Pencil className="size-4" />
+            {options.canUpdate ? "Edit" : "View"}
+          </Link>
+        </DropdownMenuItem>
+        {options.canUpdate ? (
+          <>
+            <DropdownMenuItem onSelect={() => options.onDuplicate(product)}>
+              <Copy className="size-4" />
+              Duplicate
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => options.onToggleVisibility(product)}>
+              {product.isPublic ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+              Make {product.isPublic ? "private" : "public"}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+        {options.canDelete ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => options.onArchive(product)}>
+              {product.isArchived ? (
+                <ArchiveRestore className="size-4" />
+              ) : (
+                <Archive className="size-4" />
+              )}
+              {product.isArchived ? "Restore" : "Archive"}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => options.onDelete(product)}
+            >
+              <Trash2 className="size-4" />
+              Delete
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { Package, Trash2 } from "lucide-react";
 import { formatMoney, formatQuantity, toNumber } from "@/lib/format";
 import { useSession } from "@/components/layout/session-context";
 import { ProductCombobox } from "@/modules/products/components/product-combobox";
@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Table,
   TableBody,
@@ -17,7 +19,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Package } from "lucide-react";
 
 export interface DocumentLine {
   productId: string;
@@ -70,6 +71,7 @@ export function DocumentItemsEditor({
   disabled = false,
 }: DocumentItemsEditorProps) {
   const { currencySymbol } = useSession();
+  const isMobile = useIsMobile();
   const priceLabel = mode === "purchase" ? "Unit cost" : "Unit price";
 
   const addProduct = (product: ProductSearchResult) => {
@@ -117,6 +119,136 @@ export function DocumentItemsEditor({
           }
           className="rounded-md border border-dashed py-10"
         />
+      ) : isMobile ? (
+        <div className="divide-y rounded-md border">
+          {lines.map((line, index) => {
+            const quantity = toNumber(line.quantity);
+            const available = toNumber(line.availableStock);
+            const short = mode === "sale" && quantity > available;
+
+            return (
+              <div key={line.productId} className="space-y-3 p-3">
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{line.name}</p>
+                    <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span className="font-mono">{line.sku}</span>
+                      <Badge
+                        variant={short ? "destructive" : "secondary"}
+                        className="text-[10px]"
+                      >
+                        {formatQuantity(line.availableStock)} in stock
+                      </Badge>
+                    </p>
+                  </div>
+                  {!disabled ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2 className="size-4" />
+                      <span className="sr-only">Remove {line.name}</span>
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`qty-${line.productId}`}
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      Quantity
+                    </Label>
+                    <Input
+                      id={`qty-${line.productId}`}
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      inputMode="decimal"
+                      className="tabular-nums"
+                      value={line.quantity}
+                      disabled={disabled}
+                      aria-invalid={short}
+                      onChange={(event) =>
+                        update(index, { quantity: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`price-${line.productId}`}
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      {priceLabel}
+                    </Label>
+                    <Input
+                      id={`price-${line.productId}`}
+                      type="number"
+                      step="0.0001"
+                      min="0"
+                      inputMode="decimal"
+                      className="tabular-nums"
+                      value={line.price}
+                      disabled={disabled}
+                      onChange={(event) => update(index, { price: event.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`disc-${line.productId}`}
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      Discount
+                    </Label>
+                    <Input
+                      id={`disc-${line.productId}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      className="tabular-nums"
+                      value={line.discount}
+                      disabled={disabled}
+                      onChange={(event) =>
+                        update(index, { discount: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor={`tax-${line.productId}`}
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      Tax
+                    </Label>
+                    <Input
+                      id={`tax-${line.productId}`}
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      className="tabular-nums"
+                      value={line.tax}
+                      disabled={disabled}
+                      onChange={(event) => update(index, { tax: event.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between border-t pt-2 text-sm">
+                  <span className="text-muted-foreground">Line total</span>
+                  <span className="font-semibold tabular-nums">
+                    {formatMoney(lineTotal(line), currencySymbol)}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table>

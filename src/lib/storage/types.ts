@@ -25,12 +25,22 @@ export interface SignedUpload {
   expiresAt: string;
 }
 
+export interface StoredObjectBody {
+  body: ReadableStream<Uint8Array>;
+  contentType: string;
+  contentLength?: number;
+  etag?: string;
+  lastModified?: Date;
+}
+
 export interface StorageService {
   readonly name: string;
   upload(input: UploadInput): Promise<StoredObject>;
   delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
   getUrl(key: string | null | undefined): string | null;
+  /** Streams an object back, or null when it does not exist. */
+  getObject(key: string): Promise<StoredObjectBody | null>;
   replace(oldKey: string | null | undefined, input: UploadInput): Promise<StoredObject>;
   createSignedUpload(input: SignedUploadInput): Promise<SignedUpload>;
 }

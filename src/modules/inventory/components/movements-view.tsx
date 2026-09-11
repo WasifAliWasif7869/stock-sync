@@ -19,6 +19,7 @@ import {
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -225,6 +226,33 @@ export function MovementsView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(movement) => {
+          const amount = toNumber(movement.quantity);
+          return (
+            <MobileCard
+              href={`/dashboard/products/${movement.product.id}`}
+              title={movement.product.name}
+              subtitle={`${movement.product.sku} · ${formatDateTime(movement.createdAt)}`}
+              amount={
+                <span className={amount >= 0 ? "text-emerald-500" : "text-red-500"}>
+                  {amount >= 0 ? "+" : ""}
+                  {formatQuantity(movement.quantity)}
+                </span>
+              }
+              amountCaption={`balance ${formatQuantity(movement.balanceAfter)}`}
+              badges={
+                <>
+                  <MovementTypeBadge type={movement.type} />
+                  {movement.reason ? (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {movement.reason}
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
+          );
+        }}
         emptyState={
           <EmptyState
             icon={ArrowLeftRight}
@@ -234,10 +262,10 @@ export function MovementsView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search product, SKU or reason…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -247,7 +275,10 @@ export function MovementsView() {
               value={state.type}
               onValueChange={(value) => setState({ type: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[170px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[170px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

@@ -15,6 +15,7 @@ import type { VendorListItem } from "@/modules/vendors/service";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PartyFormDialog } from "@/components/shared/party-form-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -262,6 +263,32 @@ export function VendorsView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(vendor) => (
+          <MobileCard
+            href={`/dashboard/vendors/${vendor.id}`}
+            title={vendor.name}
+            subtitle={vendor.company ?? vendor.phone ?? vendor.email ?? undefined}
+            amount={formatMoney(vendor.outstanding, currencySymbol)}
+            amountCaption="outstanding"
+            badges={
+              <>
+                <Badge variant={vendor.isActive ? "success" : "outline"}>
+                  {vendor.isActive ? "Active" : "Inactive"}
+                </Badge>
+                <Badge variant="secondary">
+                  {vendor.purchaseCount} purchase{vendor.purchaseCount === 1 ? "" : "s"}
+                </Badge>
+              </>
+            }
+            fields={[
+              {
+                label: "Purchased",
+                value: formatMoney(vendor.totalPurchased, currencySymbol),
+              },
+              { label: "Paid", value: formatMoney(vendor.totalPaid, currencySymbol) },
+            ]}
+          />
+        )}
         emptyState={
           <EmptyState
             icon={Truck}
@@ -279,10 +306,10 @@ export function VendorsView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search name, company, phone…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -292,7 +319,10 @@ export function VendorsView() {
               value={state.balance}
               onValueChange={(value) => setState({ balance: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[150px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[150px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -305,7 +335,10 @@ export function VendorsView() {
               value={state.status}
               onValueChange={(value) => setState({ status: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[120px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[120px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

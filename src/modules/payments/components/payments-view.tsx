@@ -27,6 +27,8 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
+import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -324,6 +326,59 @@ export function PaymentsView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(payment) => {
+          const incoming = payment.direction === "INCOMING";
+          const doc = payment.sale ?? payment.purchase;
+          return (
+            <MobileCard
+              title={payment.customer?.name ?? payment.vendor?.name ?? "Walk-in / cash"}
+              subtitle={`${payment.number} · ${formatDate(payment.date)}`}
+              leading={
+                <span
+                  className={cn(
+                    "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md",
+                    incoming
+                      ? "bg-emerald-500/10 text-emerald-500"
+                      : "bg-red-500/10 text-red-500",
+                  )}
+                >
+                  {incoming ? (
+                    <ArrowDownLeft className="size-4" />
+                  ) : (
+                    <ArrowUpRight className="size-4" />
+                  )}
+                </span>
+              }
+              amount={
+                <span className={incoming ? "text-emerald-500" : "text-red-500"}>
+                  {incoming ? "+" : "−"}
+                  {formatMoney(payment.amount, currencySymbol)}
+                </span>
+              }
+              badges={
+                <>
+                  <Badge variant="outline" className="capitalize">
+                    {payment.method.toLowerCase()}
+                  </Badge>
+                  {doc ? <Badge variant="secondary">{doc.number}</Badge> : null}
+                </>
+              }
+              actions={
+                can("payment.delete") ? (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 text-muted-foreground hover:text-destructive"
+                    onClick={() => setPendingDelete(payment)}
+                  >
+                    <Trash2 className="size-4" />
+                    <span className="sr-only">Delete payment {payment.number}</span>
+                  </Button>
+                ) : undefined
+              }
+            />
+          );
+        }}
         emptyState={
           <EmptyState
             icon={Wallet}
@@ -341,10 +396,10 @@ export function PaymentsView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search number, reference, party…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -354,7 +409,10 @@ export function PaymentsView() {
               value={state.direction}
               onValueChange={(value) => setState({ direction: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[140px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[140px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -367,7 +425,10 @@ export function PaymentsView() {
               value={state.method}
               onValueChange={(value) => setState({ method: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[130px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[130px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

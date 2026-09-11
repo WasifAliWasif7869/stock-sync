@@ -100,7 +100,10 @@ export function InvoiceDetailView({ invoiceId }: { invoiceId: string }) {
                 value={data.invoice.status}
                 onValueChange={(value) => updateStatus.mutate(value)}
               >
-                <SelectTrigger size="sm" className="h-8 w-[130px]">
+                <SelectTrigger
+                  size="sm"
+                  className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[130px] sm:min-w-0 sm:flex-none"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

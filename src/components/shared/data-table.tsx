@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Inbox } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +26,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { DataTablePagination } from "@/components/shared/data-table-pagination";
+
+export interface MobileRowHelpers {
+  selected: boolean;
+  onSelectedChange?: (selected: boolean) => void;
+}
 
 export interface DataTableProps<TData> {
   columns: ColumnDef<TData, unknown>[];
@@ -54,6 +60,11 @@ export interface DataTableProps<TData> {
   onPageSizeChange?: (pageSize: number) => void;
 
   onRowClick?: (row: TData) => void;
+  /**
+   * Rendered instead of a table row below the `md` breakpoint. Without it the
+   * table simply scrolls horizontally, as before.
+   */
+  renderMobileRow?: (row: TData, helpers: MobileRowHelpers) => React.ReactNode;
   emptyState?: React.ReactNode;
   toolbar?: React.ReactNode;
   className?: string;
@@ -82,11 +93,13 @@ export function DataTable<TData>({
   onPageChange,
   onPageSizeChange,
   onRowClick,
+  renderMobileRow,
   emptyState,
   toolbar,
   className,
   stickyHeader = true,
 }: DataTableProps<TData>) {
+  const isMobile = useIsMobile();
   const table = useReactTable({
     data,
     columns,
@@ -111,6 +124,52 @@ export function DataTable<TData>({
 
       {error ? (
         <ErrorState error={error} onRetry={onRetry} />
+      ) : isMobile && renderMobileRow ? (
+        <div className="relative overflow-hidden rounded-md border">
+          {isLoading ? (
+            <div className="divide-y">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div key={`m-skeleton-${index}`} className="space-y-2 px-3 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-4 w-16" />
+                  </div>
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              ))}
+            </div>
+          ) : table.getRowModel().rows.length === 0 ? (
+            (emptyState ?? (
+              <EmptyState
+                icon={Inbox}
+                title="Nothing here yet"
+                description="No records match the current filters."
+              />
+            ))
+          ) : (
+            <div className="divide-y">
+              {table.getRowModel().rows.map((row: Row<TData>) => (
+                <div
+                  key={row.id}
+                  data-state={row.getIsSelected() ? "selected" : undefined}
+                >
+                  {renderMobileRow(row.original, {
+                    selected: row.getIsSelected(),
+                    onSelectedChange: enableRowSelection
+                      ? (selected) => row.toggleSelected(selected)
+                      : undefined,
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {isFetching && !isLoading ? (
+            <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
+              <div className="h-full w-1/3 animate-[shimmer_1.2s_infinite] bg-primary/70" />
+            </div>
+          ) : null}
+        </div>
       ) : (
         <div className="relative overflow-hidden rounded-md border">
           <div className="overflow-x-auto">

@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
+  GetObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -12,6 +13,7 @@ import type {
   SignedUploadInput,
   StorageService,
   StoredObject,
+  StoredObjectBody,
   UploadInput,
 } from "@/lib/storage/types";
 
@@ -89,11 +91,33 @@ export const r2Storage: StorageService = {
     );
   },
 
+  async getObject(key: string): Promise<StoredObjectBody | null> {
+    try {
+      const result = await getClient().send(
+        new GetObjectCommand({ Bucket: bucket(), Key: key }),
+      );
+      if (!result.Body) return null;
+      return {
+        body: result.Body.transformToWebStream(),
+        contentType: result.ContentType ?? "application/octet-stream",
+        contentLength: result.ContentLength,
+        etag: result.ETag,
+        lastModified: result.LastModified,
+      };
+    } catch (error) {
+      const name = (error as { name?: string }).name;
+      if (name === "NoSuchKey" || name === "NotFound") return null;
+      throw error;
+    }
+  },
+
   getUrl(key: string | null | undefined): string | null {
     if (!key) return null;
     if (/^https?:\/\//i.test(key)) return key;
     const base = env.storage.publicUrl;
-    if (!base) return `/api/files/${encodeURIComponent(key)}`;
+    // Encode per segment so the path stays a path — some proxies and CDNs reject
+    // or rewrite an encoded %2F in the URL.
+    if (!base) return `/api/files/${key.split("/").map(encodeURIComponent).join("/")}`;
     return `${base}/${key.replace(/^\//, "")}`;
   },
 

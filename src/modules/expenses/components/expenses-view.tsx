@@ -19,6 +19,7 @@ import {
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -316,6 +317,44 @@ export function ExpensesView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(expense) => (
+          <MobileCard
+            title={expense.title}
+            subtitle={`${expense.number} · ${formatDate(expense.date)}`}
+            amount={formatMoney(expense.amount, currencySymbol)}
+            badges={
+              <>
+                {expense.category ? (
+                  <Badge variant="outline" className="gap-1.5">
+                    {expense.category.color ? (
+                      <span
+                        className="size-2 rounded-full"
+                        style={{ background: expense.category.color }}
+                      />
+                    ) : null}
+                    {expense.category.name}
+                  </Badge>
+                ) : null}
+                <Badge variant="secondary" className="capitalize">
+                  {expense.method.toLowerCase()}
+                </Badge>
+              </>
+            }
+            actions={
+              can("expense.manage") ? (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8"
+                  onClick={() => setEditing(expense)}
+                >
+                  <Pencil className="size-4" />
+                  <span className="sr-only">Edit {expense.title}</span>
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         emptyState={
           <EmptyState
             icon={Receipt}
@@ -333,10 +372,10 @@ export function ExpensesView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search title, reference…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -348,7 +387,10 @@ export function ExpensesView() {
                 setState({ categoryId: value === "all" ? "" : value })
               }
             >
-              <SelectTrigger size="sm" className="h-8 w-[160px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[160px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue placeholder="All categories" />
               </SelectTrigger>
               <SelectContent>
@@ -364,7 +406,10 @@ export function ExpensesView() {
               value={state.method}
               onValueChange={(value) => setState({ method: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[130px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[130px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

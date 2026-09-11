@@ -26,6 +26,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -270,6 +271,34 @@ export function InventoryView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(row) => (
+          <MobileCard
+            href={`/dashboard/products/${row.id}`}
+            title={row.name}
+            subtitle={`${row.sku}${row.category ? ` · ${row.category}` : ""}`}
+            amount={`${formatQuantity(row.stock)} ${row.unit.toLowerCase()}`}
+            amountCaption={`min ${formatQuantity(row.minStock)}`}
+            badges={<StockBadge status={row.stockStatus} />}
+            fields={
+              showValue
+                ? [
+                    {
+                      label: "Stock value",
+                      value: formatMoney(row.stockValue, currencySymbol),
+                    },
+                    {
+                      label: "Potential profit",
+                      value: (
+                        <span className="text-emerald-500">
+                          {formatMoney(row.potentialProfit, currencySymbol)}
+                        </span>
+                      ),
+                    },
+                  ]
+                : undefined
+            }
+          />
+        )}
         emptyState={
           <EmptyState
             icon={Warehouse}
@@ -279,22 +308,22 @@ export function InventoryView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search product or SKU…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
               />
             </div>
 
-            <div className="w-[220px]">
+            <div className="w-full sm:w-[220px]">
               <CategoryCombobox
                 value={state.categoryId || null}
                 onChange={(value) => setState({ categoryId: value ?? "" })}
                 placeholder="All categories"
-                className="h-8"
+                className="h-9 sm:h-8"
               />
             </div>
 
@@ -302,7 +331,10 @@ export function InventoryView() {
               value={state.stock}
               onValueChange={(value) => setState({ stock: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[140px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[140px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -313,7 +345,7 @@ export function InventoryView() {
               </SelectContent>
             </Select>
 
-            <Button variant="outline" size="sm" className="h-8" asChild>
+            <Button variant="outline" size="sm" className="h-9 sm:h-8" asChild>
               <Link href="/dashboard/inventory/movements">View movements</Link>
             </Button>
           </div>

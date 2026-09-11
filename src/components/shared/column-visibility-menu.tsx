@@ -31,7 +31,11 @@ export function ColumnVisibilityMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="hidden h-9 gap-1.5 md:inline-flex sm:h-8"
+        >
           <SlidersHorizontal className="size-3.5" />
           <span className="hidden sm:inline">Columns</span>
         </Button>

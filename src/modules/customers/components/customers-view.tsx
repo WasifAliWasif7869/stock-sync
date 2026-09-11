@@ -15,6 +15,7 @@ import type { CustomerListItem } from "@/modules/customers/service";
 import { PageHeader } from "@/components/shared/page-header";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { PartyFormDialog } from "@/components/shared/party-form-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -260,6 +261,32 @@ export function CustomersView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(customer) => (
+          <MobileCard
+            href={`/dashboard/customers/${customer.id}`}
+            title={customer.name}
+            subtitle={customer.company ?? customer.phone ?? customer.email ?? undefined}
+            amount={formatMoney(customer.outstanding, currencySymbol)}
+            amountCaption="outstanding"
+            badges={
+              <>
+                <Badge variant={customer.isActive ? "success" : "outline"}>
+                  {customer.isActive ? "Active" : "Inactive"}
+                </Badge>
+                <Badge variant="secondary">
+                  {customer.saleCount} sale{customer.saleCount === 1 ? "" : "s"}
+                </Badge>
+              </>
+            }
+            fields={[
+              { label: "Sold", value: formatMoney(customer.totalSold, currencySymbol) },
+              {
+                label: "Received",
+                value: formatMoney(customer.totalPaid, currencySymbol),
+              },
+            ]}
+          />
+        )}
         emptyState={
           <EmptyState
             icon={Users}
@@ -277,10 +304,10 @@ export function CustomersView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search name, company, phone…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
@@ -290,7 +317,10 @@ export function CustomersView() {
               value={state.balance}
               onValueChange={(value) => setState({ balance: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[150px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[150px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -303,7 +333,10 @@ export function CustomersView() {
               value={state.status}
               onValueChange={(value) => setState({ status: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[120px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[120px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

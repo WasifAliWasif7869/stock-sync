@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { StatCard } from "@/components/shared/stat-card";
 import { DataTable } from "@/components/shared/data-table";
 import { EmptyState } from "@/components/shared/empty-state";
+import { MobileCard } from "@/components/shared/mobile-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -318,6 +319,39 @@ export function SalesView() {
         total={query.data?.total ?? 0}
         onPageChange={(page) => setState({ page }, { resetPage: false })}
         onPageSizeChange={(pageSize) => setState({ pageSize })}
+        renderMobileRow={(sale) => (
+          <MobileCard
+            href={`/dashboard/sales/${sale.id}`}
+            title={sale.customer?.name ?? "Walk-in customer"}
+            subtitle={`${sale.number} · ${formatDate(sale.date)}`}
+            amount={formatMoney(sale.total, currencySymbol)}
+            amountCaption={
+              Number(sale.dueAmount) > 0
+                ? `due ${formatMoney(sale.dueAmount, currencySymbol)}`
+                : undefined
+            }
+            badges={
+              <>
+                <Badge variant={PAYMENT_VARIANT[sale.paymentStatus]}>
+                  {sale.paymentStatus.toLowerCase()}
+                </Badge>
+                {sale.status !== "COMPLETED" ? (
+                  <Badge variant={STATUS_VARIANT[sale.status]}>
+                    {sale.status.toLowerCase()}
+                  </Badge>
+                ) : null}
+                <Badge variant="outline">
+                  {sale.itemCount} item{sale.itemCount === 1 ? "" : "s"}
+                </Badge>
+                {canSeeProfit && sale.grossProfit ? (
+                  <Badge variant="success">
+                    +{formatMoney(sale.grossProfit, currencySymbol)}
+                  </Badge>
+                ) : null}
+              </>
+            }
+          />
+        )}
         emptyState={
           <EmptyState
             icon={Store}
@@ -337,29 +371,32 @@ export function SalesView() {
         }
         toolbar={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full sm:min-w-[200px] sm:flex-1">
               <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                className="h-8 pl-8"
+                className="h-9 pl-8 sm:h-8"
                 placeholder="Search number, customer, notes…"
                 value={term}
                 onChange={(event) => setTerm(event.target.value)}
               />
             </div>
-            <div className="w-[220px]">
+            <div className="w-full sm:w-[220px]">
               <PartyCombobox
                 kind="customer"
                 value={state.customerId || null}
                 onChange={(value) => setState({ customerId: value ?? "" })}
                 placeholder="All customers"
-                className="h-8"
+                className="h-9 sm:h-8"
               />
             </div>
             <Select
               value={state.paymentStatus}
               onValueChange={(value) => setState({ paymentStatus: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[140px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[140px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -373,7 +410,10 @@ export function SalesView() {
               value={state.status}
               onValueChange={(value) => setState({ status: value })}
             >
-              <SelectTrigger size="sm" className="h-8 w-[130px]">
+              <SelectTrigger
+                size="sm"
+                className="h-9 min-w-[calc(50%-0.25rem)] flex-1 sm:h-8 sm:w-[130px] sm:min-w-0 sm:flex-none"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

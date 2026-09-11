@@ -4,6 +4,8 @@ import { getSettings } from "@/modules/settings/service";
 import { SessionProvider } from "@/components/layout/session-context";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppHeader } from "@/components/layout/app-header";
+import { MobileNav } from "@/components/layout/mobile-nav";
+import { OfflineIndicator } from "@/components/pwa/offline-indicator";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
@@ -17,10 +19,15 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="min-w-0">
-          <AppHeader />
-          <main className="flex flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
+          <div className="safe-top sticky top-0 z-30 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+            <OfflineIndicator />
+            <AppHeader />
+          </div>
+          {/* Bottom padding clears the mobile tab bar and the iOS home indicator. */}
+          <main className="flex flex-1 flex-col gap-4 p-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:gap-6 md:p-6 md:pb-6">
             {children}
           </main>
+          <MobileNav />
         </SidebarInset>
       </SidebarProvider>
     </SessionProvider>

@@ -15,7 +15,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-svh flex-col">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <header className="safe-top sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold">
             <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
@@ -38,7 +38,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
 
-      <footer className="border-t">
+      <footer className="safe-bottom border-t">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>
             © {new Date().getFullYear()} {settings.legalName ?? settings.businessName}

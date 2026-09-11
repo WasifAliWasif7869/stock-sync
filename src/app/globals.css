@@ -152,3 +152,47 @@
     color: #000 !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Mobile & installed-app ergonomics
+   -------------------------------------------------------------------------- */
+
+@layer base {
+  html {
+    /* Stops iOS inflating text in landscape. */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    /* Kills the rubber-band scroll that makes an installed PWA feel like a page. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Touch devices get no hover styling and a slightly roomier tap target. */
+  @media (hover: none) {
+    button,
+    [role="button"],
+    a {
+      -webkit-tap-highlight-color: transparent;
+    }
+  }
+
+  /* iOS zooms the page when a font smaller than 16px gets focus. */
+  @supports (-webkit-touch-callout: none) {
+    @media (max-width: 767px) {
+      input,
+      select,
+      textarea {
+        font-size: 16px;
+      }
+    }
+  }
+}
+
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
