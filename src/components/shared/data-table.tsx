@@ -1,0 +1,270 @@
+"use client";
+
+import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+  type OnChangeFn,
+  type Row,
+  type RowSelectionState,
+  type SortingState,
+  type VisibilityState,
+} from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ChevronsUpDown, Inbox } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@/components/shared/error-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { DataTablePagination } from "@/components/shared/data-table-pagination";
+
+export interface DataTableProps<TData> {
+  columns: ColumnDef<TData, unknown>[];
+  data: TData[];
+  getRowId: (row: TData) => string;
+
+  isLoading?: boolean;
+  isFetching?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
+
+  sorting?: SortingState;
+  onSortingChange?: OnChangeFn<SortingState>;
+
+  columnVisibility?: VisibilityState;
+  onColumnVisibilityChange?: OnChangeFn<VisibilityState>;
+
+  rowSelection?: RowSelectionState;
+  onRowSelectionChange?: OnChangeFn<RowSelectionState>;
+  enableRowSelection?: boolean;
+
+  page?: number;
+  pageSize?: number;
+  pageCount?: number;
+  total?: number;
+  onPageChange?: (page: number) => void;
+  onPageSizeChange?: (pageSize: number) => void;
+
+  onRowClick?: (row: TData) => void;
+  emptyState?: React.ReactNode;
+  toolbar?: React.ReactNode;
+  className?: string;
+  stickyHeader?: boolean;
+}
+
+export function DataTable<TData>({
+  columns,
+  data,
+  getRowId,
+  isLoading = false,
+  isFetching = false,
+  error,
+  onRetry,
+  sorting = [],
+  onSortingChange,
+  columnVisibility,
+  onColumnVisibilityChange,
+  rowSelection = {},
+  onRowSelectionChange,
+  enableRowSelection = false,
+  page = 1,
+  pageSize = 25,
+  pageCount = 1,
+  total = 0,
+  onPageChange,
+  onPageSizeChange,
+  onRowClick,
+  emptyState,
+  toolbar,
+  className,
+  stickyHeader = true,
+}: DataTableProps<TData>) {
+  const table = useReactTable({
+    data,
+    columns,
+    getRowId,
+    state: { sorting, rowSelection, columnVisibility: columnVisibility ?? {} },
+    onSortingChange,
+    onRowSelectionChange,
+    onColumnVisibilityChange,
+    enableRowSelection,
+    manualPagination: true,
+    manualSorting: true,
+    manualFiltering: true,
+    pageCount,
+    getCoreRowModel: getCoreRowModel(),
+  });
+
+  const columnCount = table.getVisibleLeafColumns().length || columns.length;
+
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      {toolbar}
+
+      {error ? (
+        <ErrorState error={error} onRetry={onRetry} />
+      ) : (
+        <div className="relative overflow-hidden rounded-md border">
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader
+                className={cn(
+                  "bg-muted/40",
+                  stickyHeader && "sticky top-0 z-10 backdrop-blur",
+                )}
+              >
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <TableRow key={headerGroup.id} className="hover:bg-transparent">
+                    {headerGroup.headers.map((header) => {
+                      const canSort = header.column.getCanSort();
+                      const sortDirection = header.column.getIsSorted();
+                      const meta = header.column.columnDef.meta as
+                        | { align?: "left" | "right" | "center"; width?: string }
+                        | undefined;
+
+                      return (
+                        <TableHead
+                          key={header.id}
+                          style={meta?.width ? { width: meta.width } : undefined}
+                          className={cn(
+                            "h-9 whitespace-nowrap text-xs font-medium",
+                            meta?.align === "right" && "text-right",
+                            meta?.align === "center" && "text-center",
+                          )}
+                        >
+                          {header.isPlaceholder ? null : canSort ? (
+                            <button
+                              type="button"
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+                                meta?.align === "right" && "flex-row-reverse",
+                              )}
+                              onClick={header.column.getToggleSortingHandler()}
+                            >
+                              {flexRender(
+                                header.column.columnDef.header,
+                                header.getContext(),
+                              )}
+                              {sortDirection === "asc" ? (
+                                <ArrowUp className="size-3" />
+                              ) : sortDirection === "desc" ? (
+                                <ArrowDown className="size-3" />
+                              ) : (
+                                <ChevronsUpDown className="size-3 opacity-40" />
+                              )}
+                            </button>
+                          ) : (
+                            flexRender(
+                              header.column.columnDef.header,
+                              header.getContext(),
+                            )
+                          )}
+                        </TableHead>
+                      );
+                    })}
+                  </TableRow>
+                ))}
+              </TableHeader>
+
+              <TableBody>
+                {isLoading ? (
+                  Array.from({ length: 8 }).map((_, rowIndex) => (
+                    <TableRow
+                      key={`skeleton-${rowIndex}`}
+                      className="hover:bg-transparent"
+                    >
+                      {Array.from({ length: columnCount }).map((__, cellIndex) => (
+                        <TableCell key={`skeleton-cell-${cellIndex}`} className="py-2.5">
+                          <Skeleton className="h-4 w-full max-w-32" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))
+                ) : table.getRowModel().rows.length === 0 ? (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={columnCount} className="p-0">
+                      {emptyState ?? (
+                        <EmptyState
+                          icon={Inbox}
+                          title="Nothing here yet"
+                          description="No records match the current filters."
+                        />
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  table.getRowModel().rows.map((row: Row<TData>) => (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() ? "selected" : undefined}
+                      className={cn(onRowClick && "cursor-pointer")}
+                      onClick={
+                        onRowClick
+                          ? (event) => {
+                              const target = event.target as HTMLElement;
+                              // Don't navigate when the click was on a control.
+                              if (
+                                target.closest(
+                                  "button,a,input,[role=checkbox],[role=menuitem]",
+                                )
+                              ) {
+                                return;
+                              }
+                              onRowClick(row.original);
+                            }
+                          : undefined
+                      }
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const meta = cell.column.columnDef.meta as
+                          { align?: "left" | "right" | "center" } | undefined;
+                        return (
+                          <TableCell
+                            key={cell.id}
+                            className={cn(
+                              "py-2",
+                              meta?.align === "right" && "text-right",
+                              meta?.align === "center" && "text-center",
+                            )}
+                          >
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {isFetching && !isLoading ? (
+            <div className="absolute inset-x-0 top-0 h-0.5 overflow-hidden">
+              <div className="h-full w-1/3 animate-[shimmer_1.2s_infinite] bg-primary/70" />
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {onPageChange ? (
+        <DataTablePagination
+          page={page}
+          pageSize={pageSize}
+          pageCount={pageCount}
+          total={total}
+          selectedCount={enableRowSelection ? Object.keys(rowSelection).length : 0}
+          onPageChange={onPageChange}
+          onPageSizeChange={onPageSizeChange}
+        />
+      ) : null}
+    </div>
+  );
+}

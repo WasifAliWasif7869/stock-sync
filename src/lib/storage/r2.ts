@@ -1,0 +1,128 @@
+import {
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "@/lib/env";
+import { AppError } from "@/lib/http/errors";
+import type {
+  SignedUpload,
+  SignedUploadInput,
+  StorageService,
+  StoredObject,
+  UploadInput,
+} from "@/lib/storage/types";
+
+let client: S3Client | null = null;
+
+function getClient(): S3Client {
+  if (client) return client;
+  const { accountId, accessKeyId, secretAccessKey, endpoint } = env.storage;
+  if (!accessKeyId || !secretAccessKey || (!accountId && !endpoint)) {
+    throw new AppError(
+      "Object storage is not configured. Set the R2_* environment variables.",
+      503,
+      "storage_unconfigured",
+    );
+  }
+  client = new S3Client({
+    region: "auto",
+    endpoint: endpoint ?? `https://${accountId}.r2.cloudflarestorage.com`,
+    credentials: { accessKeyId, secretAccessKey },
+  });
+  return client;
+}
+
+function bucket(): string {
+  const name = env.storage.bucket;
+  if (!name) {
+    throw new AppError(
+      "Object storage bucket is not configured (R2_BUCKET_NAME).",
+      503,
+      "storage_unconfigured",
+    );
+  }
+  return name;
+}
+
+export const r2Storage: StorageService = {
+  name: "r2",
+
+  async upload({
+    key,
+    body,
+    contentType,
+    cacheControl,
+  }: UploadInput): Promise<StoredObject> {
+    await getClient().send(
+      new PutObjectCommand({
+        Bucket: bucket(),
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        CacheControl: cacheControl ?? "public, max-age=31536000, immutable",
+      }),
+    );
+    return {
+      key,
+      url: r2Storage.getUrl(key) as string,
+      size: body.byteLength,
+      mimeType: contentType,
+    };
+  },
+
+  async delete(key: string): Promise<void> {
+    if (!key) return;
+    await getClient().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+  },
+
+  async deleteMany(keys: string[]): Promise<void> {
+    const targets = keys.filter(Boolean);
+    if (targets.length === 0) return;
+    await getClient().send(
+      new DeleteObjectsCommand({
+        Bucket: bucket(),
+        Delete: { Objects: targets.map((Key) => ({ Key })) },
+      }),
+    );
+  },
+
+  getUrl(key: string | null | undefined): string | null {
+    if (!key) return null;
+    if (/^https?:\/\//i.test(key)) return key;
+    const base = env.storage.publicUrl;
+    if (!base) return `/api/files/${encodeURIComponent(key)}`;
+    return `${base}/${key.replace(/^\//, "")}`;
+  },
+
+  async replace(
+    oldKey: string | null | undefined,
+    input: UploadInput,
+  ): Promise<StoredObject> {
+    const stored = await r2Storage.upload(input);
+    if (oldKey && oldKey !== input.key) {
+      await r2Storage.delete(oldKey).catch(() => undefined);
+    }
+    return stored;
+  },
+
+  async createSignedUpload({
+    key,
+    contentType,
+    expiresIn = 300,
+  }: SignedUploadInput): Promise<SignedUpload> {
+    const uploadUrl = await getSignedUrl(
+      getClient(),
+      new PutObjectCommand({ Bucket: bucket(), Key: key, ContentType: contentType }),
+      { expiresIn },
+    );
+    return {
+      key,
+      uploadUrl,
+      publicUrl: r2Storage.getUrl(key) as string,
+      expiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),
+    };
+  },
+};
