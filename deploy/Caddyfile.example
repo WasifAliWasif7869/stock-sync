@@ -1,0 +1,15 @@
+# Caddy gets TLS certificates automatically — usually the least work.
+#
+#   sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+
+stocksync.example.com {
+	encode zstd gzip
+
+	# Product images and expense attachments can reach 10MB.
+	request_body {
+		max_size 12MB
+	}
+
+	reverse_proxy 127.0.0.1:3000
+}

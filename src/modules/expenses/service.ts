@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { NotFoundError } from "@/lib/http/errors";
 import { money } from "@/lib/money";
 import { nextNumber } from "@/lib/sequence";
@@ -130,7 +130,7 @@ export async function createExpense(input: ExpenseInput, userId: string) {
         createdById: userId,
       },
     });
-  });
+  }, TX_OPTIONS);
 }
 
 export async function updateExpense(id: string, input: ExpenseUpdateInput) {

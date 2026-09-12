@@ -1,5 +1,5 @@
 import type { Category } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { AppError, ConflictError, NotFoundError } from "@/lib/http/errors";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import { storage } from "@/lib/storage";
@@ -218,7 +218,7 @@ export async function moveCategory(
     }
 
     return updated;
-  });
+  }, TX_OPTIONS);
 }
 
 export async function updateCategory(

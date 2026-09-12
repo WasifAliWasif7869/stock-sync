@@ -10,10 +10,13 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"prisma/*.ts\"",
     "db:generate": "prisma generate",
+    "db:check": "tsx scripts/db-check.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
+    "db:bootstrap": "tsx scripts/bootstrap.ts",
+    "db:reset-data": "tsx scripts/reset-data.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force"
   },

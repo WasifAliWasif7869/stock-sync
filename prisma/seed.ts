@@ -1,12 +1,10 @@
 import { PrismaClient, Prisma, PaymentMethod, ProductUnit } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import {
-  ALL_PERMISSIONS,
-  PERMISSIONS,
-  ROLES,
-  ROLE_PERMISSIONS,
-  type RoleName,
-} from "../src/lib/permissions";
+  createAdminUser,
+  seedExpenseCategories as seedDefaultExpenseCategories,
+  seedPermissionsAndRoles,
+} from "./reference-data";
 
 const prisma = new PrismaClient();
 const D = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
@@ -40,42 +38,8 @@ const pad = (value: number, size = 5) => String(value).padStart(size, "0");
 // ---------------------------------------------------------------------------
 
 async function seedPermissions() {
-  for (const key of ALL_PERMISSIONS) {
-    const meta = PERMISSIONS[key];
-    await prisma.permission.upsert({
-      where: { key },
-      create: { key, group: meta.group, label: meta.label },
-      update: { group: meta.group, label: meta.label },
-    });
-  }
-
-  const permissions = await prisma.permission.findMany();
-  const byKey = new Map(permissions.map((p) => [p.key, p.id]));
-
-  for (const roleName of Object.keys(ROLES) as RoleName[]) {
-    const meta = ROLES[roleName];
-    const role = await prisma.role.upsert({
-      where: { name: roleName },
-      create: {
-        name: roleName,
-        label: meta.label,
-        description: meta.description,
-        isSystem: true,
-      },
-      update: { label: meta.label, description: meta.description, isSystem: true },
-    });
-
-    await prisma.rolePermission.deleteMany({ where: { roleId: role.id } });
-    await prisma.rolePermission.createMany({
-      data: ROLE_PERMISSIONS[roleName]
-        .map((key) => byKey.get(key))
-        .filter((id): id is string => Boolean(id))
-        .map((permissionId) => ({ roleId: role.id, permissionId })),
-      skipDuplicates: true,
-    });
-  }
-
-  console.log(`  permissions: ${permissions.length}, roles: 3`);
+  const { permissions, roles } = await seedPermissionsAndRoles(prisma);
+  console.log(`  permissions: ${permissions}, roles: ${roles}`);
 }
 
 async function seedUsers() {
@@ -85,24 +49,19 @@ async function seedUsers() {
   const adminEmail = process.env.SEED_ADMIN_EMAIL ?? "admin@stocksync.app";
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "Admin@12345";
 
-  const people: { name: string; email: string; role: string; password: string }[] = [
-    { name: "Ayesha Khan", email: adminEmail, role: "ADMIN", password: adminPassword },
-    {
-      name: "Bilal Ahmed",
-      email: "manager@stocksync.app",
-      role: "MANAGER",
-      password: "Manager@12345",
-    },
-    {
-      name: "Sana Iqbal",
-      email: "staff@stocksync.app",
-      role: "STAFF",
-      password: "Staff@12345",
-    },
+  const admin = await createAdminUser(prisma, {
+    name: "Ayesha Khan",
+    email: adminEmail,
+    password: adminPassword,
+  });
+
+  const others = [
+    { name: "Bilal Ahmed", email: "manager@stocksync.app", role: "MANAGER", password: "Manager@12345" },
+    { name: "Sana Iqbal", email: "staff@stocksync.app", role: "STAFF", password: "Staff@12345" },
   ];
 
-  const created = [];
-  for (const person of people) {
+  const created = [admin];
+  for (const person of others) {
     const passwordHash = await bcrypt.hash(person.password, 10);
     created.push(
       await prisma.user.upsert({
@@ -114,6 +73,7 @@ async function seedUsers() {
           roleId: roleId(person.role),
         },
         update: { name: person.name, passwordHash, roleId: roleId(person.role) },
+        select: { id: true, name: true, email: true },
       }),
     );
   }
@@ -145,29 +105,8 @@ async function seedSettings() {
   });
 }
 
-const EXPENSE_CATEGORIES = [
-  { name: "Rent", color: "#6366f1" },
-  { name: "Electricity", color: "#f59e0b" },
-  { name: "Internet", color: "#06b6d4" },
-  { name: "Salaries", color: "#10b981" },
-  { name: "Transport", color: "#8b5cf6" },
-  { name: "Marketing", color: "#ec4899" },
-  { name: "Maintenance", color: "#f97316" },
-  { name: "Other", color: "#64748b" },
-];
-
 async function seedExpenseCategories() {
-  for (const category of EXPENSE_CATEGORIES) {
-    await prisma.expenseCategory.upsert({
-      where: { slug: slugify(category.name) },
-      create: {
-        name: category.name,
-        slug: slugify(category.name),
-        color: category.color,
-      },
-      update: { color: category.color },
-    });
-  }
+  await seedDefaultExpenseCategories(prisma);
   return prisma.expenseCategory.findMany();
 }
 

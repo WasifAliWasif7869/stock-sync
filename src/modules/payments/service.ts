@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import type { Tx } from "@/lib/prisma";
 import { AppError, NotFoundError } from "@/lib/http/errors";
 import { D, money } from "@/lib/money";
@@ -183,7 +183,7 @@ export async function createPayment(input: PaymentInput, userId: string) {
     if (input.purchaseId) await resyncPurchase(tx, input.purchaseId);
 
     return payment;
-  });
+  }, TX_OPTIONS);
 }
 
 export async function deletePayment(id: string) {
@@ -197,7 +197,7 @@ export async function deletePayment(id: string) {
     if (payment.purchaseId) await resyncPurchase(tx, payment.purchaseId);
 
     return { deleted: true };
-  });
+  }, TX_OPTIONS);
 }
 
 export async function listPayments(query: PaymentListQuery) {

@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { AppError, ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { nextNumber } from "@/lib/sequence";
@@ -224,7 +224,7 @@ export async function createSale(input: SaleInput, userId: string) {
     }
 
     return sale;
-  });
+  }, TX_OPTIONS);
 }
 
 /** Cancels a sale and returns its stock to inventory. */
@@ -269,7 +269,7 @@ export async function cancelSale(id: string, userId: string) {
         grossProfit: D(0),
       },
     });
-  });
+  }, TX_OPTIONS);
 }
 
 export async function deleteSale(id: string, userId: string) {

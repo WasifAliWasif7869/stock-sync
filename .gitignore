@@ -48,3 +48,4 @@ next-env.d.ts
 
 # uploads (local storage driver)
 /.uploads
+tsconfig.tsbuildinfo

@@ -159,14 +159,92 @@ Change these before exposing the app to anything.
 
 ## Using Supabase
 
-1. Create a project, then open **Project Settings → Database → Connection string**.
-2. Put the **Transaction pooler** URI in `DATABASE_URL` and the **Session pooler**
-   (or direct) URI in `DIRECT_URL`.
-3. Run `npx prisma migrate deploy` followed by `npx prisma db seed`.
-
-Prisma talks to Supabase over plain Postgres, so no Supabase client library is
-needed. Row Level Security is not used — all access goes through this app's own
+Supabase is just Postgres here — Prisma connects over the wire, so no Supabase
+client library, and no Row Level Security. All access goes through this app's own
 session and permission checks.
+
+1. Create a project and note its **database password** (Project Settings →
+   Database → _Reset database password_ if you did not save it).
+2. Open **Project Settings → Database → Connection string** and copy **two**
+   different URIs into `.env`:
+
+   | Variable       | Which string           | Port   | Used for              |
+   | -------------- | ---------------------- | ------ | --------------------- |
+   | `DATABASE_URL` | **Transaction pooler** | `6543` | every runtime query   |
+   | `DIRECT_URL`   | **Session pooler**     | `5432` | `prisma migrate` only |
+
+3. Append **`?pgbouncer=true&connection_limit=10`** to `DATABASE_URL`.
+
+   `connection_limit` depends on how you run the app: **10** for a long-running
+   server (`npm start` on a VPS or PaaS), **1** for serverless/edge where every
+   invocation gets its own pool. Setting `1` on a normal server serialises all
+   traffic and requests start failing with _"Unable to start a transaction in the
+   given time"_ the moment two people use it at once.
+
+4. Apply the schema, then choose what goes in it:
+
+   ```bash
+   npx prisma migrate deploy
+
+   # A. Real use — reference data and one admin account, nothing else:
+   npm run db:bootstrap -- --email you@company.com --password 'your-password'
+
+   # B. Or the full demo dataset instead:
+   npx prisma db seed
+
+   npm run db:check          # confirms connection, migrations and row counts
+   ```
+
+### Three things that reliably break Prisma on Supabase
+
+- **Missing `pgbouncer=true`.** Transaction pooling cannot carry Prisma's
+  prepared statements. Without it you get intermittent
+  `prepared statement "s0" already exists` errors under load — not at first, which
+  makes it hard to spot later.
+- **Using the direct host for `DIRECT_URL`.** `db.<ref>.supabase.co` is IPv6-only
+  on newer projects, so `prisma migrate` fails on an IPv4-only network. The
+  **Session pooler** host is IPv4 and works for migrations.
+- **`connection_limit=1` on a long-running server.** Copied from serverless
+  guidance, it gives Prisma a pool of one and everything queues behind it.
+
+`npm run db:check` warns about the first two.
+
+### Transaction timeouts and latency
+
+Completing a sale writes the sale, its items, a stock movement per line, the
+invoice and the payment in one interactive transaction, and serialises on the
+document-number sequence row. With a database in another region those round trips
+add up, and Prisma's 5s default transaction timeout starts killing healthy work
+under concurrency. `TX_OPTIONS` in `src/lib/prisma.ts` raises it
+(`maxWait` 15s, `timeout` 30s) and is applied to every interactive transaction.
+
+If your database is far from your server, keep an eye on this — the fix is
+latency, not the timeout.
+
+### Moving data in from another Postgres
+
+```bash
+# dump the existing database (schema + data, without owner/ACL noise)
+pg_dump "postgresql://user:pass@old-host:5432/stocksync" --no-owner --no-acl > dump.sql
+
+# load it over Supabase's session connection
+psql "$DIRECT_URL" -f dump.sql
+```
+
+For a clean start instead, run `prisma migrate deploy` then `npm run db:bootstrap`.
+
+### A database for local development
+
+There is no bundled local database. Either point `.env` at a **second free
+Supabase project** used as your development environment, or install Postgres
+directly:
+
+```bash
+brew install postgresql@16 && brew services start postgresql@16   # macOS
+sudo apt install postgresql                                        # Debian/Ubuntu
+createdb stocksync
+# then set both URLs to postgresql://$USER@localhost:5432/stocksync
+```
 
 ## Cloudflare R2
 
@@ -205,6 +283,23 @@ from the same `/api/files/...` route — fine for a single-server deployment.
 
 ---
 
+## Starting from an empty database
+
+The app has no public signup, and roles and permissions live in the database — so
+a freshly migrated database needs bootstrapping before anyone can sign in:
+
+```bash
+npm run db:bootstrap -- --email you@company.com --password 'your-password' \
+  --name 'Your Name' --business 'Your Company'
+```
+
+That creates the permission catalogue, the three roles and their grants, the
+settings row, the default expense categories and one admin account — and nothing
+else. Omit `--password` and a strong one is generated and printed once.
+
+It is idempotent: re-run it to reset the admin password or re-apply role
+permissions after changing `src/lib/permissions.ts`.
+
 ## Scripts
 
 | Command              | What it does                                        |
@@ -222,22 +317,87 @@ from the same `/api/files/...` route — fine for a single-server deployment.
 
 ---
 
-## Deployment (Docker on a normal VPS)
+## Deployment (plain Node on a VPS)
+
+No containers. The app is a Node process behind a reverse proxy, with the
+database on Supabase and files on R2 — nothing else to run.
+
+### One-time server setup
 
 ```bash
-cp .env.example .env      # then set POSTGRES_PASSWORD, SESSION_SECRET, NEXT_PUBLIC_APP_URL
-docker compose up -d --build
+# Node 20+ (22 recommended) and git
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs git
+
+# A dedicated unprivileged user
+sudo useradd --system --create-home --home-dir /srv/stocksync --shell /bin/bash stocksync
+
+sudo -u stocksync git clone <your-repo> /srv/stocksync
+cd /srv/stocksync
+sudo -u stocksync cp .env.example .env
+sudo -u stocksync nano .env          # DATABASE_URL, DIRECT_URL, SESSION_SECRET,
+                                     # NEXT_PUBLIC_APP_URL, R2_*
+sudo chmod 600 .env
+
+sudo -u stocksync npm ci
+sudo -u stocksync npx prisma migrate deploy
+sudo -u stocksync npm run build
+
+# Create the first admin (no public signup)
+sudo -u stocksync npm run db:bootstrap -- --email you@company.com
 ```
 
-The app container runs `prisma migrate deploy` on start, so a fresh volume comes
-up with the schema in place. Seed once if you want demo data:
+### Run it as a service
 
 ```bash
-docker compose exec app npx prisma db seed
+sudo cp deploy/stocksync.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now stocksync
+
+systemctl status stocksync
+journalctl -u stocksync -f
 ```
 
-Put a reverse proxy (Caddy, nginx, Traefik) in front for TLS and point it at
-port 3000.
+The unit binds to `127.0.0.1:3000` only, restarts on failure, starts on boot and
+is sandboxed so it can write nothing outside `.next/` and `.uploads/`.
+
+### Put TLS in front
+
+Either works — `deploy/Caddyfile.example` or `deploy/nginx.conf.example`:
+
+```bash
+# Caddy: certificates handled for you
+sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+
+# or nginx + certbot
+sudo cp deploy/nginx.conf.example /etc/nginx/sites-available/stocksync
+sudo ln -s /etc/nginx/sites-available/stocksync /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d stocksync.example.com
+```
+
+> **If you use nginx**, keep the `client_max_body_size 12M;` line. nginx defaults
+> to 1MB and will reject image and attachment uploads with a bare `413` that is
+> easy to misread as an application bug.
+>
+> **TLS is not optional**: the session cookie is `Secure` in production, and the
+> PWA will not install over plain HTTP.
+
+### Updating
+
+```bash
+sudo -u stocksync ./scripts/deploy.sh
+```
+
+Pull, `npm ci`, `prisma migrate deploy`, build, restart — in that order, so the
+schema is always ready before the new code serves traffic.
+
+### Running it elsewhere
+
+Nothing ties the app to a VPS. It is a standard Next.js app with a Postgres
+connection string, so Vercel, Railway, Render or Fly work with no code changes —
+set the same environment variables and point the build at `npm run build`.
 
 ### Migrations
 
@@ -246,34 +406,32 @@ port 3000.
 npx prisma migrate dev --name describe_the_change
 
 # production — applies migrations that already exist
-docker compose exec app npx prisma migrate deploy
+npx prisma migrate deploy
 ```
 
 ### Backups
 
+Supabase takes daily backups for you (Project Settings → Database → Backups).
+For a copy you control:
+
 ```bash
-# dump
-docker compose exec -T db pg_dump -U stocksync stocksync | gzip > backup-$(date +%F).sql.gz
+# dump (uses the session connection from .env)
+pg_dump "$DIRECT_URL" --no-owner --no-acl | gzip > backup-$(date +%F).sql.gz
 
 # restore
-gunzip -c backup-2026-01-01.sql.gz | docker compose exec -T db psql -U stocksync stocksync
+gunzip -c backup-2026-01-01.sql.gz | psql "$DIRECT_URL"
 ```
 
-Uploaded files live either in R2 (backed up by Cloudflare) or in the `uploads`
-Docker volume when using the local driver:
-
-```bash
-docker run --rm -v stock-sync-web_uploads:/data -v "$PWD":/backup alpine \
-  tar czf /backup/uploads-$(date +%F).tar.gz -C /data .
-```
-
-A nightly cron entry is usually enough:
+Nightly, via cron on the server:
 
 ```cron
-0 2 * * * cd /srv/stocksync && docker compose exec -T db pg_dump -U stocksync stocksync | gzip > /srv/backups/db-$(date +\%F).sql.gz
+0 2 * * * cd /srv/stocksync && set -a && . ./.env && set +a && \
+  pg_dump "$DIRECT_URL" --no-owner --no-acl | gzip > /srv/backups/db-$(date +\%F).sql.gz
 ```
 
----
+Uploaded files live in R2, which Cloudflare replicates — enable **Object
+versioning** on the bucket if you want point-in-time recovery. Only if you run
+with `STORAGE_DRIVER=local` do you also need to back up `.uploads/`.
 
 ## How it is organised
 

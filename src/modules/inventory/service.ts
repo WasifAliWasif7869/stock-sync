@@ -1,5 +1,5 @@
 import { Prisma, StockMovementType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import type { Tx } from "@/lib/prisma";
 import { ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty } from "@/lib/money";
@@ -82,16 +82,18 @@ export async function applyStockMovement(tx: Tx, input: ApplyMovementInput) {
 }
 
 export async function adjustStock(input: StockAdjustmentInput, userId: string) {
-  return prisma.$transaction(async (tx) =>
-    applyStockMovement(tx, {
-      productId: input.productId,
-      quantity: qty(input.quantity),
-      type: input.type,
-      referenceType: "ADJUSTMENT",
-      reason: input.reason ?? null,
-      unitCost: input.unitCost ? D(input.unitCost) : null,
-      userId,
-    }),
+  return prisma.$transaction(
+    async (tx) =>
+      applyStockMovement(tx, {
+        productId: input.productId,
+        quantity: qty(input.quantity),
+        type: input.type,
+        referenceType: "ADJUSTMENT",
+        reason: input.reason ?? null,
+        unitCost: input.unitCost ? D(input.unitCost) : null,
+        userId,
+      }),
+    TX_OPTIONS,
   );
 }
 
@@ -118,7 +120,7 @@ export async function recordStockCount(input: StockCountInput, userId: string) {
       userId,
       allowNegative: true,
     });
-  });
+  }, TX_OPTIONS);
 }
 
 export async function listMovements(query: z.infer<typeof movementQuerySchema>) {

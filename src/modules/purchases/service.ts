@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { AppError, ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { nextNumber } from "@/lib/sequence";
@@ -154,7 +154,7 @@ export async function createPurchase(input: PurchaseInput, userId: string) {
     }
 
     return purchase;
-  });
+  }, TX_OPTIONS);
 }
 
 export async function cancelPurchase(id: string, userId: string) {
@@ -196,7 +196,7 @@ export async function cancelPurchase(id: string, userId: string) {
         paymentStatus: "UNPAID",
       },
     });
-  });
+  }, TX_OPTIONS);
 }
 
 export async function deletePurchase(id: string, userId: string) {

@@ -1,5 +1,5 @@
 import { Prisma, type Product } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, TX_OPTIONS } from "@/lib/prisma";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { uniqueSlug } from "@/lib/slug";
@@ -367,7 +367,7 @@ export async function createProduct(
     }
 
     return product;
-  });
+  }, TX_OPTIONS);
 }
 
 export async function updateProduct(
@@ -432,7 +432,7 @@ export async function updateProduct(
         ...(input.isPublic !== undefined ? { isPublic: input.isPublic } : {}),
       },
     });
-  });
+  }, TX_OPTIONS);
 }
 
 export async function archiveProduct(id: string, archived: boolean): Promise<Product> {
