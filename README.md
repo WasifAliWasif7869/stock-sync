@@ -396,8 +396,38 @@ schema is always ready before the new code serves traffic.
 ### Running it elsewhere
 
 Nothing ties the app to a VPS. It is a standard Next.js app with a Postgres
-connection string, so Vercel, Railway, Render or Fly work with no code changes —
-set the same environment variables and point the build at `npm run build`.
+connection string, so Vercel, Railway, Render or Fly work with no code changes.
+
+#### Render
+
+`deploy/render.yaml` is a ready Blueprint — move it to the repository root, or
+copy these into an existing service:
+
+| Setting           | Value                                                  |
+| ----------------- | ------------------------------------------------------ |
+| Build command     | `npm ci && npx prisma migrate deploy && npm run build` |
+| Start command     | `npm run start`                                        |
+| Health check path | `/login`                                               |
+
+Then set `DATABASE_URL`, `DIRECT_URL`, `SESSION_SECRET`, `NEXT_PUBLIC_APP_URL`
+and the `R2_*` variables in the dashboard.
+
+Three things that bite on Render specifically:
+
+- **Use `npm ci`, not pnpm.** This repo ships `package-lock.json`. Render's
+  default `pnpm install` ignores it and re-resolves all 56 floating dependency
+  ranges on every deploy, so builds are not reproducible and an upstream release
+  can break production with no change of your own.
+- **`NEXT_PUBLIC_APP_URL` must be set before the build**, to your full public
+  origin (`https://your-service.onrender.com`). It is inlined into the client
+  bundle at build time. An **empty** value is not the same as unset.
+- **Do not pass `--hostname`.** Render provides `PORT` and needs the process on
+  `0.0.0.0`; plain `npm run start` does both. The `--hostname 127.0.0.1` in
+  `deploy/stocksync.service` is only for a VPS sitting behind its own proxy.
+
+A free Render instance sleeps when idle, so the first request after a pause is
+slow and the Supabase free tier pauses too — fine for evaluation, not for a shop
+counter.
 
 ### Migrations
 

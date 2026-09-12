@@ -6,10 +6,19 @@ const required = (key: string, fallback?: string): string => {
   return value;
 };
 
+const DEFAULT_APP_URL = "http://localhost:3000";
+
+let warnedAboutAppUrl = false;
+
+/**
+ * Hosting platforms frequently supply a variable as an empty string rather than
+ * leaving it unset, and `??` does not treat "" as missing. Everything here goes
+ * through this helper so a blank value behaves the same as an absent one.
+ */
 const optional = (...keys: string[]): string | undefined => {
   for (const key of keys) {
-    const value = process.env[key];
-    if (value !== undefined && value !== "") return value;
+    const value = process.env[key]?.trim();
+    if (value) return value;
   }
   return undefined;
 };
@@ -32,15 +41,33 @@ export const env = {
   get sessionSecret() {
     return required("SESSION_SECRET");
   },
+  /**
+   * Always a valid absolute URL. A malformed value must never throw here — it is
+   * read while collecting page metadata, where an exception fails the build.
+   */
   get appUrl() {
-    return process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const raw = optional("NEXT_PUBLIC_APP_URL");
+    if (!raw) return DEFAULT_APP_URL;
+    try {
+      return new URL(raw).origin + new URL(raw).pathname.replace(/\/$/, "");
+    } catch {
+      if (!warnedAboutAppUrl) {
+        warnedAboutAppUrl = true;
+        console.warn(
+          `[env] NEXT_PUBLIC_APP_URL is not a valid URL ("${raw}"); ` +
+            `falling back to ${DEFAULT_APP_URL}. Set it to your public origin, ` +
+            `e.g. https://stocksync.example.com`,
+        );
+      }
+      return DEFAULT_APP_URL;
+    }
   },
   get isProduction() {
     return process.env.NODE_ENV === "production";
   },
   storage: {
     get driver() {
-      return (process.env.STORAGE_DRIVER ?? "r2") as "r2" | "local";
+      return (optional("STORAGE_DRIVER") ?? "r2") as "r2" | "local";
     },
     get accountId() {
       return optional("R2_ACCOUNT_ID");

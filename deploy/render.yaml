@@ -1,0 +1,46 @@
+# Render Blueprint. Move this to the repository root as `render.yaml` to use it,
+# or copy the commands below into an existing service's settings.
+#
+# The two things that matter:
+#   • npm ci — the repo ships package-lock.json. Letting Render use pnpm makes it
+#     ignore that lockfile and resolve every dependency fresh on each deploy.
+#   • NEXT_PUBLIC_APP_URL must be set BEFORE the build: it is inlined into the
+#     client bundle, and an empty value used to fail the build outright.
+
+services:
+  - type: web
+    name: stock-sync
+    runtime: node
+    plan: starter
+    region: singapore # keep this near your Supabase project
+    branch: main
+
+    buildCommand: npm ci && npx prisma migrate deploy && npm run build
+    # Render supplies PORT and expects 0.0.0.0; `next start` already does both.
+    startCommand: npm run start
+
+    healthCheckPath: /login
+
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false # https://<your-service>.onrender.com
+      - key: DATABASE_URL
+        sync: false # Supabase transaction pooler, ?pgbouncer=true&connection_limit=10
+      - key: DIRECT_URL
+        sync: false # Supabase session pooler, port 5432
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: STORAGE_DRIVER
+        value: r2
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_PUBLIC_URL
+        sync: false # optional; blank serves files through /api/files

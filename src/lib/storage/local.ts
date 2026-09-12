@@ -29,6 +29,16 @@ const resolve = (key: string): string => {
   return target;
 };
 
+/*
+ * Every filesystem call below is marked `turbopackIgnore`.
+ *
+ * The paths are computed at runtime, so Turbopack's static analysis gives up and
+ * traces the entire project into the server bundle — shipping all source files
+ * and the whole public folder with the deployment. Access here is always scoped
+ * under `.uploads/` by `resolve()`, which also blocks traversal, so opting out of
+ * tracing is safe and keeps builds small.
+ */
+
 /**
  * Filesystem driver used when R2 credentials are absent so local development and
  * self-hosted single-server deployments work out of the box.
@@ -38,8 +48,8 @@ export const localStorage: StorageService = {
 
   async upload({ key, body, contentType }: UploadInput): Promise<StoredObject> {
     const target = resolve(key);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, body);
+    await mkdir(/* turbopackIgnore: true */ path.dirname(target), { recursive: true });
+    await writeFile(/* turbopackIgnore: true */ target, body);
     return {
       key,
       url: localStorage.getUrl(key) as string,
@@ -50,7 +60,7 @@ export const localStorage: StorageService = {
 
   async delete(key: string): Promise<void> {
     if (!key) return;
-    await rm(resolve(key), { force: true });
+    await rm(/* turbopackIgnore: true */ resolve(key), { force: true });
   },
 
   async deleteMany(keys: string[]): Promise<void> {
@@ -66,11 +76,11 @@ export const localStorage: StorageService = {
     }
 
     try {
-      const info = await stat(target);
+      const info = await stat(/* turbopackIgnore: true */ target);
       if (!info.isFile()) return null;
       return {
         body: Readable.toWeb(
-          createReadStream(target),
+          createReadStream(/* turbopackIgnore: true */ target),
         ) as ReadableStream<Uint8Array>,
         contentType:
           MIME_TYPES[path.extname(target).toLowerCase()] ?? "application/octet-stream",
