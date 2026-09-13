@@ -70,8 +70,16 @@ export function BrandCombobox({
                   setOpen(false);
                 }}
               >
-                <span className="text-muted-foreground">No brand</span>
-                {value === null ? <Check className="ml-auto size-4" /> : null}
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  No brand
+                </span>
+                <span className="w-10 shrink-0" aria-hidden />
+                <Check
+                  className={cn(
+                    "size-4 shrink-0",
+                    value === null ? "opacity-100" : "opacity-0",
+                  )}
+                />
               </CommandItem>
               {brands.map((brand) => (
                 <CommandItem
@@ -82,11 +90,16 @@ export function BrandCombobox({
                     setOpen(false);
                   }}
                 >
-                  <span className="truncate">{brand.name}</span>
-                  <span className="ml-auto text-xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 truncate">{brand.name}</span>
+                  <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
                     {brand.productCount}
                   </span>
-                  {value === brand.id ? <Check className="ml-2 size-4" /> : null}
+                  <Check
+                    className={cn(
+                      "size-4 shrink-0",
+                      value === brand.id ? "opacity-100" : "opacity-0",
+                    )}
+                  />
                 </CommandItem>
               ))}
             </CommandGroup>
