@@ -11,6 +11,7 @@ import {
   readImageDimensions,
   storage,
 } from "@/lib/storage";
+import { fetchRemoteImage } from "@/lib/storage/remote";
 
 const FOLDERS = {
   products: { permission: "product.update", image: true },
@@ -36,11 +37,9 @@ export async function POST(request: Request) {
 
     const form = await request.formData();
     const file = form.get("file");
+    const sourceUrl = form.get("url");
     const folderValue = String(form.get("folder") ?? "products");
 
-    if (!(file instanceof File)) {
-      throw new ValidationError("Attach a file to upload.");
-    }
     if (!(folderValue in FOLDERS)) {
       throw new ValidationError("Unknown upload destination.");
     }
@@ -52,23 +51,44 @@ export async function POST(request: Request) {
       throw new ForbiddenError("You cannot upload files here.");
     }
 
-    const allowed = config.image ? ALLOWED_IMAGE_TYPES : ALLOWED_ATTACHMENT_TYPES;
-    if (!allowed.includes(file.type as never)) {
-      throw new ValidationError(`Unsupported file type. Allowed: ${allowed.join(", ")}.`);
+    let buffer: Buffer;
+    let contentType: string;
+    let originalName: string;
+
+    if (file instanceof File) {
+      const allowed = config.image ? ALLOWED_IMAGE_TYPES : ALLOWED_ATTACHMENT_TYPES;
+      if (!allowed.includes(file.type as never)) {
+        throw new ValidationError(
+          `Unsupported file type. Allowed: ${allowed.join(", ")}.`,
+        );
+      }
+
+      const maxBytes = config.image ? MAX_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
+      if (file.size > maxBytes) {
+        throw new ValidationError(
+          `That file is too large. The limit is ${Math.round(maxBytes / 1024 / 1024)}MB.`,
+        );
+      }
+
+      buffer = Buffer.from(await file.arrayBuffer());
+      contentType = file.type;
+      originalName = file.name;
+    } else if (typeof sourceUrl === "string" && sourceUrl.trim()) {
+      if (!config.image) {
+        throw new ValidationError("Only images can be imported from a URL.");
+      }
+      const remote = await fetchRemoteImage(sourceUrl.trim());
+      buffer = remote.buffer;
+      contentType = remote.contentType;
+      originalName = remote.fileName;
+    } else {
+      throw new ValidationError("Attach a file or provide an image URL.");
     }
 
-    const maxBytes = config.image ? MAX_IMAGE_BYTES : MAX_ATTACHMENT_BYTES;
-    if (file.size > maxBytes) {
-      throw new ValidationError(
-        `That file is too large. The limit is ${Math.round(maxBytes / 1024 / 1024)}MB.`,
-      );
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
     let width: number | null = null;
     let height: number | null = null;
 
-    if (file.type.startsWith("image/")) {
+    if (contentType.startsWith("image/")) {
       const dimensions = readImageDimensions(buffer);
       if (dimensions) {
         width = dimensions.width;
@@ -86,14 +106,14 @@ export async function POST(request: Request) {
       }
     }
 
-    const key = buildStorageKey(folder, file.type, file.name);
-    const stored = await storage.upload({ key, body: buffer, contentType: file.type });
+    const key = buildStorageKey(folder, contentType, originalName);
+    const stored = await storage.upload({ key, body: buffer, contentType });
 
     return NextResponse.json({
       key: stored.key,
       url: stored.url,
-      size: stored.size ?? file.size,
-      mimeType: file.type,
+      size: stored.size ?? buffer.byteLength,
+      mimeType: contentType,
       width,
       height,
     });

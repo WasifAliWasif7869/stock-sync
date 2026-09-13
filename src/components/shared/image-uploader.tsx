@@ -6,7 +6,9 @@ import { useMutation } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
   ImagePlus,
+  Link2,
   Loader2,
   Star,
   Trash2,
@@ -15,8 +17,12 @@ import {
 import { toast } from "sonner";
 import { ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
+import { useCameraSupported } from "@/hooks/use-camera-supported";
+import { CameraCaptureDialog } from "@/components/shared/camera-capture-dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 export interface UploadedImage {
@@ -29,6 +35,35 @@ export interface UploadedImage {
   height?: number | null;
   size?: number | null;
   mimeType?: string | null;
+}
+
+type UploadJob = { kind: "file"; file: File } | { kind: "url"; url: string };
+
+const DATA_URL = /^data:(image\/[a-z0-9.+-]+);base64,([\sA-Za-z0-9+/=]+)$/i;
+
+/**
+ * Decodes a base64 data URL in the browser so it travels the ordinary file path.
+ * The server deliberately accepts only http and https in its `url` field, which
+ * is what keeps its SSRF guard simple.
+ */
+function dataUrlToFile(input: string): File | null {
+  const match = DATA_URL.exec(input.trim());
+  const mimeType = match?.[1]?.toLowerCase();
+  const payload = match?.[2];
+  if (!mimeType || !payload) return null;
+
+  try {
+    const binary = atob(payload.replace(/\s/g, ""));
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    if (bytes.byteLength === 0) return null;
+    const extension = mimeType.split("/")[1] ?? "png";
+    return new File([bytes], `pasted-${Date.now()}.${extension}`, { type: mimeType });
+  } catch {
+    return null;
+  }
 }
 
 interface UploadResponse {
@@ -60,13 +95,18 @@ export function ImageUploader({
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [urlValue, setUrlValue] = useState("");
+  const cameraAvailable = useCameraSupported();
 
   const upload = useMutation({
-    mutationFn: async (files: File[]): Promise<UploadResponse[]> => {
+    mutationFn: async (jobs: UploadJob[]): Promise<UploadResponse[]> => {
       const results: UploadResponse[] = [];
-      for (const file of files) {
+      for (const job of jobs) {
         const form = new FormData();
-        form.append("file", file);
+        if (job.kind === "file") form.append("file", job.file);
+        else form.append("url", job.url);
         form.append("folder", folder);
         const response = await fetch("/api/uploads", { method: "POST", body: form });
         const payload = await response.json().catch(() => null);
@@ -109,11 +149,11 @@ export function ImageUploader({
   const limit = single ? 1 : max;
   const atLimit = value.length >= limit;
 
-  const handleFiles = useCallback(
-    (files: FileList | null) => {
-      if (!files || files.length === 0) return;
+  const submit = useCallback(
+    (jobs: UploadJob[]) => {
+      if (jobs.length === 0) return;
       const room = limit - value.length;
-      const chosen = Array.from(files).slice(0, single ? 1 : Math.max(room, 0));
+      const chosen = jobs.slice(0, single ? 1 : Math.max(room, 0));
       if (chosen.length === 0) {
         toast.error(`You can upload at most ${limit} image${limit === 1 ? "" : "s"}.`);
         return;
@@ -122,6 +162,64 @@ export function ImageUploader({
     },
     [limit, value.length, single, upload],
   );
+
+  const handleFiles = useCallback(
+    (files: FileList | null) => {
+      if (!files || files.length === 0) return;
+      submit(Array.from(files).map((file) => ({ kind: "file" as const, file })));
+    },
+    [submit],
+  );
+
+  const handlePaste = (event: React.ClipboardEvent) => {
+    if (disabled || atLimit || upload.isPending) return;
+
+    const images = Array.from(event.clipboardData.files).filter((file) =>
+      file.type.startsWith("image/"),
+    );
+    if (images.length > 0) {
+      event.preventDefault();
+      submit(images.map((file) => ({ kind: "file" as const, file })));
+      return;
+    }
+
+    const text = event.clipboardData.getData("text");
+    if (!text.trim().startsWith("data:")) return;
+    const decoded = dataUrlToFile(text);
+    if (!decoded) return;
+    event.preventDefault();
+    submit([{ kind: "file", file: decoded }]);
+  };
+
+  const handleUrl = () => {
+    const trimmed = urlValue.trim();
+    if (!trimmed) return;
+
+    if (trimmed.startsWith("data:")) {
+      const decoded = dataUrlToFile(trimmed);
+      if (!decoded) {
+        toast.error("That is not a valid base64 image.");
+        return;
+      }
+      submit([{ kind: "file", file: decoded }]);
+      setUrlValue("");
+      setUrlOpen(false);
+      return;
+    }
+
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        throw new Error("unsupported protocol");
+      }
+    } catch {
+      toast.error("Enter a valid http or https image URL.");
+      return;
+    }
+    submit([{ kind: "url", url: trimmed }]);
+    setUrlValue("");
+    setUrlOpen(false);
+  };
 
   const reindex = (images: UploadedImage[]): UploadedImage[] => {
     const withOrder = images.map((image, index) => ({ ...image, sortOrder: index }));
@@ -151,11 +249,16 @@ export function ImageUploader({
   return (
     <div className="space-y-3">
       <div
+        tabIndex={disabled || atLimit ? -1 : 0}
+        role="group"
+        aria-label="Add images by dropping, pasting or choosing a file"
         className={cn(
           "flex flex-col items-center justify-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors",
+          "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
           dragging && "border-primary bg-primary/5",
           (disabled || atLimit) && "opacity-60",
         )}
+        onPaste={handlePaste}
         onDragOver={(event) => {
           event.preventDefault();
           if (!disabled && !atLimit) setDragging(true);
@@ -175,22 +278,84 @@ export function ImageUploader({
         )}
         <div className="space-y-0.5">
           <p className="text-sm font-medium">
-            {upload.isPending ? "Uploading…" : "Drop images here"}
+            {upload.isPending ? "Uploading…" : "Drop images here, or paste"}
           </p>
           <p className="text-xs text-muted-foreground">
             JPEG, PNG, WebP or AVIF · up to 5MB · {value.length}/{limit} used
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled || atLimit || upload.isPending}
-          onClick={() => inputRef.current?.click()}
-        >
-          <Upload className="size-3.5" />
-          Choose file{single ? "" : "s"}
-        </Button>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={disabled || atLimit || upload.isPending}
+            onClick={() => inputRef.current?.click()}
+          >
+            <Upload className="size-3.5" />
+            Choose file{single ? "" : "s"}
+          </Button>
+
+          <Popover open={urlOpen} onOpenChange={setUrlOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={disabled || atLimit || upload.isPending}
+              >
+                <Link2 className="size-3.5" />
+                From URL
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              align="center"
+              className="w-[min(22rem,calc(100vw-2rem))] space-y-2"
+            >
+              <p className="text-sm font-medium">Import from a URL</p>
+              <Input
+                autoFocus
+                type="text"
+                inputMode="url"
+                placeholder="https://… or data:image/png;base64,…"
+                value={urlValue}
+                onChange={(event) => setUrlValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  handleUrl();
+                }}
+                aria-label="Image URL"
+              />
+              <p className="text-xs text-muted-foreground">
+                A link is downloaded by the server, which stores its own copy. A base64
+                data URL is decoded here in the browser.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                className="w-full"
+                disabled={!urlValue.trim()}
+                onClick={handleUrl}
+              >
+                Add image
+              </Button>
+            </PopoverContent>
+          </Popover>
+
+          {cameraAvailable ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled || atLimit || upload.isPending}
+              onClick={() => setCameraOpen(true)}
+            >
+              <Camera className="size-3.5" />
+              Camera
+            </Button>
+          ) : null}
+        </div>
         <input
           ref={inputRef}
           type="file"
@@ -203,6 +368,12 @@ export function ImageUploader({
           }}
         />
       </div>
+
+      <CameraCaptureDialog
+        open={cameraOpen}
+        onOpenChange={setCameraOpen}
+        onCapture={(file) => submit([{ kind: "file", file }])}
+      />
 
       {value.length > 0 ? (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
