@@ -427,7 +427,53 @@ Three things that bite on Render specifically:
 
 A free Render instance sleeps when idle, so the first request after a pause is
 slow and the Supabase free tier pauses too — fine for evaluation, not for a shop
-counter.
+counter. See [Health checks](#health-checks) for what does and does not keep it
+awake.
+
+## Health checks
+
+| Endpoint                 | Answers                         | Touches the database |
+| ------------------------ | ------------------------------- | -------------------- |
+| `GET /api/health`        | Is the process able to serve?   | no                   |
+| `GET /api/health?deep=1` | Can it also reach the database? | yes                  |
+
+Both are public and unauthenticated, return no version, hostname or record
+counts, and are never cached.
+
+```jsonc
+// GET /api/health            -> 200
+{ "status": "ok", "timestamp": "…", "uptimeSeconds": 412 }
+
+// GET /api/health?deep=1     -> 200, or 503 when the database is unreachable
+{ "status": "ok", "database": { "ok": true, "latencyMs": 512 }, … }
+```
+
+**Point the platform health check at the shallow one.** Render restarts instances
+that fail it, so a health check that depends on the database turns a brief
+Supabase hiccup into a restart loop. Use `?deep=1` from monitoring instead, where
+a failure alerts a human rather than cycling the service.
+
+`HEAD /api/health` works too, for probes that do not want a body.
+
+### It will not stop a free instance sleeping
+
+A common misconception worth stating plainly: **Render's health check does not
+keep a free service awake.** It runs at deploy time to decide whether the new
+instance is live. Free instances still spin down after roughly 15 minutes with no
+inbound traffic, and cold-starting takes tens of seconds.
+
+Only real inbound requests keep it up, so that means an external pinger —
+UptimeRobot, cron-job.org, Better Stack or similar — hitting your URL every 5–10
+minutes.
+
+If you do that, ping **`/api/health?deep=1`**, not the shallow one. The Supabase
+free tier pauses after about a week of database inactivity, and the shallow check
+never touches the database — so it would keep Render awake while letting the
+database go to sleep underneath it.
+
+Weigh it up: keeping a free instance permanently awake is what the paid tier is
+for, and a shop counter that stalls 30 seconds on the first sale of the morning
+is a bad experience either way.
 
 ### Migrations
 

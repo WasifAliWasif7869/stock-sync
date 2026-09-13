@@ -19,7 +19,10 @@ services:
     # Render supplies PORT and expects 0.0.0.0; `next start` already does both.
     startCommand: npm run start
 
-    healthCheckPath: /login
+    # Liveness only — deliberately does NOT check the database. Render restarts
+    # instances that fail this, and a brief Supabase outage should not cycle an
+    # otherwise healthy process. Use /api/health?deep=1 from your monitoring.
+    healthCheckPath: /api/health
 
     envVars:
       - key: NODE_VERSION
