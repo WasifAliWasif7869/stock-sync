@@ -12,6 +12,7 @@ import {
   storage,
 } from "@/lib/storage";
 import { fetchRemoteImage } from "@/lib/storage/remote";
+import { isKeyReferenced } from "@/lib/storage/references";
 
 const FOLDERS = {
   products: { permission: "product.update", image: true },
@@ -25,6 +26,41 @@ type Folder = keyof typeof FOLDERS;
 
 const MIN_IMAGE_DIMENSION = 64;
 const MAX_IMAGE_DIMENSION = 8000;
+
+/**
+ * Releases bytes an editor discarded before they were ever saved. A key that a
+ * record still owns is kept: dropping an image from a form and then abandoning
+ * that form must not destroy the live image, and the owning record's update
+ * already deletes what it releases.
+ */
+export async function DELETE(request: Request) {
+  try {
+    const user = await getSessionUser();
+    if (!user) throw new UnauthorizedError();
+
+    const key = new URL(request.url).searchParams.get("key")?.trim();
+    if (!key) throw new ValidationError("A storage key is required.");
+
+    const folderValue = key.split("/")[0] ?? "";
+    if (!(folderValue in FOLDERS) || key.includes("..")) {
+      throw new ValidationError("Unknown upload destination.");
+    }
+
+    const config = FOLDERS[folderValue as Folder];
+    if (!user.permissions.includes(config.permission)) {
+      throw new ForbiddenError("You cannot remove files here.");
+    }
+
+    if (await isKeyReferenced(key)) {
+      return NextResponse.json({ deleted: false, reason: "in_use" });
+    }
+
+    await storage.delete(key).catch(() => undefined);
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    return apiError(error);
+  }
+}
 
 /**
  * Server-side upload handler. The browser never sees storage credentials — it

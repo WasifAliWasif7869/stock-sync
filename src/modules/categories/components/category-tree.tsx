@@ -16,6 +16,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { CategoryNode } from "@/modules/categories/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,10 @@ function TreeLevel({
   onMove,
   onReorder,
 }: CategoryTreeProps & { expanded: Set<string>; toggle: (id: string) => void }) {
+  // Narrow screens indent less, so a deep branch still leaves room for the name.
+  const isMobile = useIsMobile();
+  const indent = isMobile ? 12 : 20;
+
   const shift = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= nodes.length) return;
@@ -107,12 +112,12 @@ function TreeLevel({
                 "group flex items-center gap-1 rounded-md px-1 py-1 transition-colors hover:bg-muted/60",
                 node.isArchived && "opacity-60",
               )}
-              style={{ paddingLeft: `${node.depth * 20 + 4}px` }}
+              style={{ paddingLeft: `${node.depth * indent + 4}px` }}
             >
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn("size-6 shrink-0", !hasChildren && "invisible")}
+                className={cn("size-8 shrink-0 md:size-6", !hasChildren && "invisible")}
                 onClick={() => toggle(node.id)}
                 aria-label={isOpen ? "Collapse" : "Expand"}
               >
@@ -161,7 +166,13 @@ function TreeLevel({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="size-6 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
+                        className={cn(
+                          "size-8 shrink-0 transition-opacity md:size-6",
+                          // Touch has no hover, so the menu would never appear.
+                          // It is always visible below md and hover-revealed above.
+                          "md:opacity-0 md:group-hover:opacity-100",
+                          "focus-visible:opacity-100 data-[state=open]:opacity-100",
+                        )}
                       >
                         <MoreHorizontal className="size-4" />
                         <span className="sr-only">Actions for {node.name}</span>

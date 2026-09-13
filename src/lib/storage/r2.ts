@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -9,6 +10,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { env } from "@/lib/env";
 import { AppError } from "@/lib/http/errors";
 import type {
+  ListedObject,
   SignedUpload,
   SignedUploadInput,
   StorageService,
@@ -78,6 +80,33 @@ export const r2Storage: StorageService = {
   async delete(key: string): Promise<void> {
     if (!key) return;
     await getClient().send(new DeleteObjectCommand({ Bucket: bucket(), Key: key }));
+  },
+
+  async list(prefix?: string): Promise<ListedObject[]> {
+    const objects: ListedObject[] = [];
+    let token: string | undefined;
+
+    do {
+      const page = await getClient().send(
+        new ListObjectsV2Command({
+          Bucket: bucket(),
+          Prefix: prefix,
+          ContinuationToken: token,
+          MaxKeys: 1000,
+        }),
+      );
+      for (const item of page.Contents ?? []) {
+        if (!item.Key) continue;
+        objects.push({
+          key: item.Key,
+          size: item.Size ?? 0,
+          lastModified: item.LastModified ?? null,
+        });
+      }
+      token = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (token);
+
+    return objects;
   },
 
   async deleteMany(keys: string[]): Promise<void> {

@@ -15,7 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ApiClientError } from "@/lib/api-client";
+import { api, ApiClientError } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useCameraSupported } from "@/hooks/use-camera-supported";
 import { CameraCaptureDialog } from "@/components/shared/camera-capture-dialog";
@@ -230,8 +230,11 @@ export function ImageUploader({
   };
 
   const remove = (key: string) => {
-    const next = value.filter((image) => image.key !== key);
-    onChange(reindex(next));
+    onChange(reindex(value.filter((image) => image.key !== key)));
+
+    // Fire-and-forget: the server keeps any key a record still owns, so this only
+    // ever collects an upload that was never saved.
+    void api.delete(`/api/uploads?key=${encodeURIComponent(key)}`).catch(() => undefined);
   };
 
   const makePrimary = (key: string) => {
@@ -402,7 +405,7 @@ export function ImageUploader({
                 </Badge>
               ) : null}
 
-              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-background/90 p-1 opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 bg-background/90 p-1 backdrop-blur transition-opacity group-focus-within:opacity-100 md:opacity-0 md:group-hover:opacity-100">
                 {single ? (
                   <span className="px-1 text-[10px] text-muted-foreground">
                     {image.width && image.height ? `${image.width}×${image.height}` : ""}

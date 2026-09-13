@@ -1,8 +1,9 @@
 import { createReadStream } from "node:fs";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable } from "node:stream";
 import type {
+  ListedObject,
   SignedUpload,
   SignedUploadInput,
   StorageService,
@@ -65,6 +66,34 @@ export const localStorage: StorageService = {
 
   async deleteMany(keys: string[]): Promise<void> {
     await Promise.all(keys.filter(Boolean).map((key) => localStorage.delete(key)));
+  },
+
+  async list(prefix = ""): Promise<ListedObject[]> {
+    const walk = async (dir: string): Promise<ListedObject[]> => {
+      const entries = await readdir(/* turbopackIgnore: true */ dir, {
+        withFileTypes: true,
+      }).catch(() => []);
+
+      const found: ListedObject[] = [];
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          found.push(...(await walk(full)));
+          continue;
+        }
+        const info = await stat(/* turbopackIgnore: true */ full).catch(() => null);
+        if (!info?.isFile()) continue;
+        found.push({
+          key: path.relative(ROOT, full).split(path.sep).join("/"),
+          size: info.size,
+          lastModified: info.mtime,
+        });
+      }
+      return found;
+    };
+
+    const objects = await walk(ROOT);
+    return prefix ? objects.filter((object) => object.key.startsWith(prefix)) : objects;
   },
 
   async getObject(key: string): Promise<StoredObjectBody | null> {

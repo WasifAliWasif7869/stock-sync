@@ -33,11 +33,19 @@ export interface StoredObjectBody {
   lastModified?: Date;
 }
 
+export interface ListedObject {
+  key: string;
+  size: number;
+  lastModified: Date | null;
+}
+
 export interface StorageService {
   readonly name: string;
   upload(input: UploadInput): Promise<StoredObject>;
   delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
+  /** Every stored object, for reconciling the bucket against the database. */
+  list(prefix?: string): Promise<ListedObject[]>;
   getUrl(key: string | null | undefined): string | null;
   /** Streams an object back, or null when it does not exist. */
   getObject(key: string): Promise<StoredObjectBody | null>;
