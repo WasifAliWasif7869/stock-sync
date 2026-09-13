@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, PackageSearch } from "lucide-react";
+import { sessionCan } from "@/lib/auth/session";
 import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories, listPublicProducts } from "@/modules/public/service";
 import { PublicProductCard } from "@/modules/public/components/product-card";
@@ -13,10 +14,11 @@ export const metadata = {
 };
 
 export default async function PublicHomePage() {
+  const showPrices = await sessionCan("catalog.price");
   const [settings, categories, latest] = await Promise.all([
     getSettings(),
     listPublicCategories(),
-    listPublicProducts({ pageSize: 12, sort: "newest" }),
+    listPublicProducts({ pageSize: 12, sort: "newest" }, showPrices),
   ]);
 
   return (
@@ -27,8 +29,9 @@ export default async function PublicHomePage() {
             {settings.businessName}
           </h1>
           <p className="text-muted-foreground">
-            Genuine stock, current prices and live availability. Browse the catalog or
-            search for what you need.
+            {showPrices
+              ? "Genuine stock, current prices and live availability. Browse the catalog or search for what you need."
+              : "Genuine stock and live availability. Sign in with your shop keeper account to see prices."}
           </p>
           <div className="flex flex-wrap gap-2 pt-2">
             <Button asChild>

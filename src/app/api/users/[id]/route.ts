@@ -5,38 +5,36 @@ import { deleteUser, updateUser } from "@/modules/users/service";
 
 type Params = { id: string };
 
-export const PATCH = route<Params>(
-  { permission: "user.manage" },
-  async ({ params, request, user }) => {
-    const input = await readBody(request, userUpdateSchema);
-    const updated = await updateUser(params.id, input, user.id);
+export const PATCH = route<Params>({}, async ({ params, request, user, can, assert }) => {
+  if (!can("user.manage")) assert("user.shopkeeper");
 
-    await recordAudit({
-      userId: user.id,
-      action: "user.updated",
-      entity: "User",
-      entityId: updated.id,
-      summary: `Updated user ${updated.name}`,
-      metadata: { fields: Object.keys(input).filter((key) => key !== "password") },
-    });
+  const input = await readBody(request, userUpdateSchema);
+  const updated = await updateUser(params.id, input, user.id, can("user.manage"));
 
-    return updated;
-  },
-);
+  await recordAudit({
+    userId: user.id,
+    action: "user.updated",
+    entity: "User",
+    entityId: updated.id,
+    summary: `Updated user ${updated.name}`,
+    metadata: { fields: Object.keys(input).filter((key) => key !== "password") },
+  });
 
-export const DELETE = route<Params>(
-  { permission: "user.manage" },
-  async ({ params, user }) => {
-    const result = await deleteUser(params.id, user.id);
+  return updated;
+});
 
-    await recordAudit({
-      userId: user.id,
-      action: "user.deleted",
-      entity: "User",
-      entityId: params.id,
-      summary: "Deleted user",
-    });
+export const DELETE = route<Params>({}, async ({ params, user, can, assert }) => {
+  if (!can("user.manage")) assert("user.shopkeeper");
 
-    return result;
-  },
-);
+  const result = await deleteUser(params.id, user.id, can("user.manage"));
+
+  await recordAudit({
+    userId: user.id,
+    action: "user.deleted",
+    entity: "User",
+    entityId: params.id,
+    summary: "Deleted user",
+  });
+
+  return result;
+});

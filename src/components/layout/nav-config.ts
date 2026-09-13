@@ -27,9 +27,19 @@ export interface NavItem {
   title: string;
   href: string;
   icon: LucideIcon;
-  permission?: PermissionKey;
+  /** A list is satisfied by any one of the keys. */
+  permission?: PermissionKey | PermissionKey[];
   /** Matches child routes too when true (the default). */
   exact?: boolean;
+}
+
+export function canSeeNavItem(
+  item: NavItem,
+  can: (permission: PermissionKey) => boolean,
+): boolean {
+  if (!item.permission) return true;
+  const keys = Array.isArray(item.permission) ? item.permission : [item.permission];
+  return keys.some(can);
 }
 
 export interface NavSection {
@@ -156,7 +166,7 @@ export const NAV_SECTIONS: NavSection[] = [
         title: "Users",
         href: "/dashboard/users",
         icon: Building2,
-        permission: "user.view",
+        permission: ["user.view", "user.shopkeeper"],
       },
       {
         title: "Audit log",

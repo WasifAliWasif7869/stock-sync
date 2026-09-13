@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import type { PermissionKey } from "@/lib/permissions";
+import { hasPermission, type PermissionKey } from "@/lib/permissions";
 
 export const SESSION_COOKIE = "stocksync_session";
 const SESSION_TTL_DAYS = 14;
@@ -103,6 +103,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       (rp) => rp.permission.key as PermissionKey,
     ),
   };
+}
+
+/**
+ * Permission check for pages and public routes, which have no RouteContext and
+ * therefore no `can` helper. Signed-out visitors are granted nothing.
+ */
+export async function sessionCan(permission: PermissionKey): Promise<boolean> {
+  const user = await getSessionUser();
+  return user ? hasPermission(user.permissions, permission) : false;
 }
 
 export async function purgeExpiredSessions(): Promise<void> {

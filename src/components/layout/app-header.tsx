@@ -4,7 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Fragment, useMemo } from "react";
 import { Plus } from "lucide-react";
-import { NAV_SECTIONS, QUICK_ACTIONS } from "@/components/layout/nav-config";
+import {
+  NAV_SECTIONS,
+  QUICK_ACTIONS,
+  canSeeNavItem,
+} from "@/components/layout/nav-config";
 import { useSession } from "@/components/layout/session-context";
 import { CommandPalette } from "@/components/layout/command-palette";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
@@ -63,9 +67,7 @@ export function AppHeader() {
     });
   }, [pathname]);
 
-  const actions = QUICK_ACTIONS.filter(
-    (item) => !item.permission || can(item.permission),
-  );
+  const actions = QUICK_ACTIONS.filter((item) => canSeeNavItem(item, can));
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">

@@ -32,12 +32,17 @@ const publicSelect = {
 
 type PublicRow = Prisma.ProductGetPayload<{ select: typeof publicSelect }>;
 
-const toPublicProduct = (row: PublicRow): PublicProduct => ({
+/**
+ * `showPrices` is the only thing that puts a price on the wire, so a visitor
+ * without the `catalog.price` permission can never read one — not from a card,
+ * not from a filter and not from a sort order.
+ */
+const toPublicProduct = (row: PublicRow, showPrices: boolean): PublicProduct => ({
   id: row.id,
   name: row.name,
   slug: row.slug,
   description: row.description,
-  sellingPrice: row.sellingPrice.toString(),
+  sellingPrice: showPrices ? row.sellingPrice.toString() : null,
   unit: row.unit,
   inStock: row.stock.greaterThan(0),
   images: row.images.map((image) => ({
@@ -60,7 +65,7 @@ export interface PublicCatalogQuery {
   pageSize?: number;
 }
 
-export async function listPublicProducts(query: PublicCatalogQuery) {
+export async function listPublicProducts(query: PublicCatalogQuery, showPrices = false) {
   const page = Math.max(1, query.page ?? 1);
   const pageSize = Math.min(48, Math.max(1, query.pageSize ?? 24));
 
@@ -98,8 +103,8 @@ export async function listPublicProducts(query: PublicCatalogQuery) {
 
   if (query.availability === "in_stock") clauses.push({ stock: { gt: 0 } });
 
-  const min = query.minPrice ? Number(query.minPrice) : undefined;
-  const max = query.maxPrice ? Number(query.maxPrice) : undefined;
+  const min = showPrices && query.minPrice ? Number(query.minPrice) : undefined;
+  const max = showPrices && query.maxPrice ? Number(query.maxPrice) : undefined;
   if (Number.isFinite(min) || Number.isFinite(max)) {
     clauses.push({
       sellingPrice: {
@@ -111,12 +116,14 @@ export async function listPublicProducts(query: PublicCatalogQuery) {
 
   const where: Prisma.ProductWhereInput = { AND: clauses };
 
+  const sort = showPrices ? query.sort : query.sort === "name" ? "name" : "newest";
+
   const orderBy: Prisma.ProductOrderByWithRelationInput =
-    query.sort === "price_asc"
+    sort === "price_asc"
       ? { sellingPrice: "asc" }
-      : query.sort === "price_desc"
+      : sort === "price_desc"
         ? { sellingPrice: "desc" }
-        : query.sort === "name"
+        : sort === "name"
           ? { name: "asc" }
           : { createdAt: "desc" };
 
@@ -132,7 +139,7 @@ export async function listPublicProducts(query: PublicCatalogQuery) {
   ]);
 
   return {
-    rows: rows.map(toPublicProduct),
+    rows: rows.map((row) => toPublicProduct(row, showPrices)),
     total,
     page,
     pageSize,
@@ -148,16 +155,20 @@ const emptyResult = (page: number, pageSize: number) => ({
   pageCount: 1,
 });
 
-export async function getPublicProduct(slug: string): Promise<PublicProduct | null> {
+export async function getPublicProduct(
+  slug: string,
+  showPrices = false,
+): Promise<PublicProduct | null> {
   const row = await prisma.product.findFirst({
     where: { ...PUBLIC_SCOPE, slug },
     select: publicSelect,
   });
-  return row ? toPublicProduct(row) : null;
+  return row ? toPublicProduct(row, showPrices) : null;
 }
 
 export async function getRelatedProducts(
   product: PublicProduct,
+  showPrices = false,
   take = 4,
 ): Promise<PublicProduct[]> {
   const rows = await prisma.product.findMany({
@@ -170,7 +181,7 @@ export async function getRelatedProducts(
     orderBy: { updatedAt: "desc" },
     take,
   });
-  return rows.map(toPublicProduct);
+  return rows.map((row) => toPublicProduct(row, showPrices));
 }
 
 export interface PublicCategoryNode {

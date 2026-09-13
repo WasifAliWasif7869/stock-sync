@@ -58,6 +58,7 @@ async function seedUsers() {
   const others = [
     { name: "Bilal Ahmed", email: "manager@stocksync.app", role: "MANAGER", password: "Manager@12345" },
     { name: "Sana Iqbal", email: "staff@stocksync.app", role: "STAFF", password: "Staff@12345" },
+    { name: "Kamran Yousaf", email: "shopkeeper@stocksync.app", role: "SHOPKEEPER", password: "Shopkeeper@12345" },
   ];
 
   const created = [admin];
@@ -1374,6 +1375,7 @@ async function main() {
   );
   console.log("  manager manager@stocksync.app / Manager@12345");
   console.log("  staff   staff@stocksync.app / Staff@12345");
+  console.log("  shop    shopkeeper@stocksync.app / Shopkeeper@12345");
 }
 
 main()

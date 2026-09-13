@@ -73,7 +73,8 @@ export interface PublicProduct {
   name: string;
   slug: string;
   description: string | null;
-  sellingPrice: string;
+  /** Null when the viewer is not allowed to see catalog prices. */
+  sellingPrice: string | null;
   unit: ProductUnit;
   inStock: boolean;
   images: { url: string; alt: string | null }[];

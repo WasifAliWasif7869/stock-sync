@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { sessionCan } from "@/lib/auth/session";
 import { getSettings } from "@/modules/settings/service";
 import {
   getPublicPriceBounds,
@@ -14,11 +15,12 @@ export const metadata = {
 };
 
 export default async function PublicProductsPage() {
+  const showPrices = await sessionCan("catalog.price");
   const [settings, categories, brands, bounds] = await Promise.all([
     getSettings(),
     listPublicCategories(),
     listPublicBrands(),
-    getPublicPriceBounds(),
+    showPrices ? getPublicPriceBounds() : Promise.resolve(null),
   ]);
 
   return (
@@ -28,6 +30,7 @@ export default async function PublicProductsPage() {
         brands={brands}
         bounds={bounds}
         currencySymbol={settings.currencySymbol}
+        showPrices={showPrices}
       />
     </Suspense>
   );

@@ -50,9 +50,13 @@ export function PublicProductCard({
             {product.name}
           </h3>
           <div className="flex items-baseline justify-between gap-2 pt-1">
-            <span className="font-semibold tabular-nums">
-              {formatMoney(product.sellingPrice, currencySymbol)}
-            </span>
+            {product.sellingPrice === null ? (
+              <span className="text-xs text-muted-foreground">Sign in for price</span>
+            ) : (
+              <span className="font-semibold tabular-nums">
+                {formatMoney(product.sellingPrice, currencySymbol)}
+              </span>
+            )}
             {product.brand ? (
               <span className="truncate text-xs text-muted-foreground">
                 {product.brand.name}

@@ -67,8 +67,9 @@ const DEFAULTS = {
 interface PublicCatalogProps {
   categories: PublicCategoryNode[];
   brands: PublicBrand[];
-  bounds: { min: string; max: string };
+  bounds: { min: string; max: string } | null;
   currencySymbol: string;
+  showPrices: boolean;
 }
 
 export function PublicCatalog({
@@ -76,6 +77,7 @@ export function PublicCatalog({
   brands,
   bounds,
   currencySymbol,
+  showPrices,
 }: PublicCatalogProps) {
   const isMobile = useIsMobile();
   const { state, setState, reset } = useUrlState(DEFAULTS);
@@ -92,7 +94,7 @@ export function PublicCatalog({
   }, [debounced]);
 
   const query = useQuery({
-    queryKey: ["public-products", state],
+    queryKey: ["public-products", state, showPrices],
     queryFn: () =>
       api.get<CatalogResponse>("/api/public/products", {
         q: state.q || undefined,
@@ -113,8 +115,11 @@ export function PublicCatalog({
     Boolean(state.category) ||
     Boolean(state.brand) ||
     state.availability !== "all" ||
-    Boolean(state.minPrice) ||
-    Boolean(state.maxPrice);
+    (showPrices && (Boolean(state.minPrice) || Boolean(state.maxPrice)));
+
+  // A stale price sort in the URL would leave the trigger blank once the price
+  // options are gone, so fall back to the default the server will actually use.
+  const sort = showPrices || !state.sort.startsWith("price_") ? state.sort : "newest";
 
   const filters = (
     <div className="space-y-5">
@@ -188,47 +193,51 @@ export function PublicCatalog({
         </RadioGroup>
       </section>
 
-      <Separator />
+      {showPrices && bounds ? (
+        <>
+          <Separator />
 
-      <section className="space-y-2">
-        <p className="text-sm font-medium">Price</p>
-        <p className="text-xs text-muted-foreground">
-          Catalog range: {currencySymbol} {formatNumber(bounds.min)} – {currencySymbol}{" "}
-          {formatNumber(bounds.max)}
-        </p>
-        <div className="flex items-center gap-2">
-          <Input
-            className="h-8"
-            type="number"
-            inputMode="decimal"
-            placeholder="Min"
-            value={minPrice}
-            onChange={(event) => setMinPrice(event.target.value)}
-            aria-label="Minimum price"
-          />
-          <span className="text-muted-foreground">–</span>
-          <Input
-            className="h-8"
-            type="number"
-            inputMode="decimal"
-            placeholder="Max"
-            value={maxPrice}
-            onChange={(event) => setMaxPrice(event.target.value)}
-            aria-label="Maximum price"
-          />
-        </div>
-        <Button
-          size="sm"
-          variant="outline"
-          className="w-full"
-          onClick={() => {
-            setState({ minPrice, maxPrice });
-            setFiltersOpen(false);
-          }}
-        >
-          Apply price
-        </Button>
-      </section>
+          <section className="space-y-2">
+            <p className="text-sm font-medium">Price</p>
+            <p className="text-xs text-muted-foreground">
+              Catalog range: {currencySymbol} {formatNumber(bounds.min)} –{" "}
+              {currencySymbol} {formatNumber(bounds.max)}
+            </p>
+            <div className="flex items-center gap-2">
+              <Input
+                className="h-8"
+                type="number"
+                inputMode="decimal"
+                placeholder="Min"
+                value={minPrice}
+                onChange={(event) => setMinPrice(event.target.value)}
+                aria-label="Minimum price"
+              />
+              <span className="text-muted-foreground">–</span>
+              <Input
+                className="h-8"
+                type="number"
+                inputMode="decimal"
+                placeholder="Max"
+                value={maxPrice}
+                onChange={(event) => setMaxPrice(event.target.value)}
+                aria-label="Maximum price"
+              />
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                setState({ minPrice, maxPrice });
+                setFiltersOpen(false);
+              }}
+            >
+              Apply price
+            </Button>
+          </section>
+        </>
+      ) : null}
 
       {hasFilters ? (
         <Button
@@ -290,14 +299,18 @@ export function PublicCatalog({
             </Sheet>
           ) : null}
 
-          <Select value={state.sort} onValueChange={(value) => setState({ sort: value })}>
+          <Select value={sort} onValueChange={(value) => setState({ sort: value })}>
             <SelectTrigger size="sm" className="h-9 w-[160px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="newest">Newest first</SelectItem>
-              <SelectItem value="price_asc">Price: low to high</SelectItem>
-              <SelectItem value="price_desc">Price: high to low</SelectItem>
+              {showPrices ? (
+                <>
+                  <SelectItem value="price_asc">Price: low to high</SelectItem>
+                  <SelectItem value="price_desc">Price: high to low</SelectItem>
+                </>
+              ) : null}
               <SelectItem value="name">Name A–Z</SelectItem>
             </SelectContent>
           </Select>

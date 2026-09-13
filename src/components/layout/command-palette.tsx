@@ -7,7 +7,11 @@ import { Package, Search } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { formatMoney, formatQuantity } from "@/lib/format";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { NAV_SECTIONS, QUICK_ACTIONS } from "@/components/layout/nav-config";
+import {
+  NAV_SECTIONS,
+  QUICK_ACTIONS,
+  canSeeNavItem,
+} from "@/components/layout/nav-config";
 import { useSession } from "@/components/layout/session-context";
 import type { ProductSearchResult } from "@/modules/products/types";
 import { Button } from "@/components/ui/button";
@@ -56,15 +60,13 @@ export function CommandPalette() {
     () =>
       NAV_SECTIONS.flatMap((section) =>
         section.items
-          .filter((item) => !item.permission || can(item.permission))
+          .filter((item) => canSeeNavItem(item, can))
           .map((item) => ({ ...item, section: section.title })),
       ),
     [can],
   );
 
-  const actions = QUICK_ACTIONS.filter(
-    (item) => !item.permission || can(item.permission),
-  );
+  const actions = QUICK_ACTIONS.filter((item) => canSeeNavItem(item, can));
 
   const go = (href: string) => {
     setOpen(false);

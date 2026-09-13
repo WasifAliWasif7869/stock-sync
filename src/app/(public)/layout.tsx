@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Boxes } from "lucide-react";
 import { getSessionUser } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/permissions";
 import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories } from "@/modules/public/service";
 import { PublicNav } from "@/modules/public/components/public-nav";
@@ -12,6 +13,13 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
     listPublicCategories(),
     getSessionUser(),
   ]);
+
+  // Shop keepers have no back office, so their button goes to their account.
+  const destination = !user
+    ? { href: "/login", label: "Sign in" }
+    : hasPermission(user.permissions, "dashboard.view")
+      ? { href: "/dashboard", label: "Dashboard" }
+      : { href: "/dashboard/account", label: "My account" };
 
   return (
     <div className="flex min-h-svh flex-col">
@@ -28,9 +36,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
           <div className="ml-auto flex items-center gap-2">
             <Button size="sm" variant={user ? "default" : "outline"} asChild>
-              <Link href={user ? "/dashboard" : "/login"}>
-                {user ? "Dashboard" : "Staff sign in"}
-              </Link>
+              <Link href={destination.href}>{destination.label}</Link>
             </Button>
           </div>
         </div>

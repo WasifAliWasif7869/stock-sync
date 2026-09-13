@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 import { formatMoney } from "@/lib/format";
+import { sessionCan } from "@/lib/auth/session";
 import { getSettings } from "@/modules/settings/service";
 import { getCategoryPath } from "@/modules/categories/service";
 import { getPublicProduct, getRelatedProducts } from "@/modules/public/service";
@@ -36,12 +37,16 @@ export default async function PublicProductPage({
 }: PageProps<"/products/[slug]">) {
   const { slug } = await params;
 
-  const [product, settings] = await Promise.all([getPublicProduct(slug), getSettings()]);
+  const showPrices = await sessionCan("catalog.price");
+  const [product, settings] = await Promise.all([
+    getPublicProduct(slug, showPrices),
+    getSettings(),
+  ]);
   if (!product) notFound();
 
   const [trail, related] = await Promise.all([
     product.category ? getCategoryPath(product.category.id) : Promise.resolve([]),
-    getRelatedProducts(product),
+    getRelatedProducts(product, showPrices),
   ]);
 
   return (
@@ -86,12 +91,25 @@ export default async function PublicProductPage({
             </div>
           </div>
 
-          <p className="text-3xl font-semibold tabular-nums">
-            {formatMoney(product.sellingPrice, settings.currencySymbol)}
-            <span className="ml-2 text-sm font-normal text-muted-foreground">
-              per {product.unit.toLowerCase()}
-            </span>
-          </p>
+          {product.sellingPrice === null ? (
+            <p className="text-sm text-muted-foreground">
+              Prices are shown to signed-in shop keepers.{" "}
+              <Link
+                href={`/login?next=/products/${product.slug}`}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                Sign in
+              </Link>{" "}
+              to see the price per {product.unit.toLowerCase()}.
+            </p>
+          ) : (
+            <p className="text-3xl font-semibold tabular-nums">
+              {formatMoney(product.sellingPrice, settings.currencySymbol)}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                per {product.unit.toLowerCase()}
+              </span>
+            </p>
+          )}
 
           <Separator />
 

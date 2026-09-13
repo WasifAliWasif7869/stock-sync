@@ -3,14 +3,17 @@ import { recordAudit } from "@/lib/audit";
 import { userCreateSchema } from "@/modules/users/schemas";
 import { createUser, listUsers } from "@/modules/users/service";
 
-export const GET = route({ permission: "user.view" }, async () => {
-  const rows = await listUsers();
+export const GET = route({}, async ({ can, assert }) => {
+  if (!can("user.view")) assert("user.shopkeeper");
+  const rows = await listUsers(can("user.view"));
   return { rows };
 });
 
-export const POST = route({ permission: "user.manage" }, async ({ request, user }) => {
+export const POST = route({}, async ({ request, user, can, assert }) => {
+  if (!can("user.manage")) assert("user.shopkeeper");
+
   const input = await readBody(request, userCreateSchema);
-  const created = await createUser(input);
+  const created = await createUser(input, can("user.manage"));
 
   await recordAudit({
     userId: user.id,

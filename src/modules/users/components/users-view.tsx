@@ -55,7 +55,10 @@ interface RoleRow {
 export function UsersView() {
   const queryClient = useQueryClient();
   const { can, user: currentUser } = useSession();
-  const canManage = can("user.manage");
+  // Managers hold `user.shopkeeper` only; the API scopes both lists to shop
+  // keepers for them, so the same screen serves both audiences.
+  const canManageAll = can("user.manage");
+  const canManage = canManageAll || can("user.shopkeeper");
 
   const [editing, setEditing] = useState<UserRecord | "new" | null>(null);
   const [pendingDelete, setPendingDelete] = useState<UserRecord | null>(null);
@@ -93,13 +96,17 @@ export function UsersView() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Users & roles"
-        description="Who can sign in, and exactly what each role is allowed to do."
+        title={canManageAll ? "Users & roles" : "Shop keepers"}
+        description={
+          canManageAll
+            ? "Who can sign in, and exactly what each role is allowed to do."
+            : "Trade accounts that can sign in to see catalog prices."
+        }
         actions={
           canManage ? (
             <Button size="sm" onClick={() => setEditing("new")}>
               <Plus className="size-4" />
-              New user
+              {canManageAll ? "New user" : "New shop keeper"}
             </Button>
           ) : null
         }

@@ -19,6 +19,7 @@
     "db:push": "prisma db push",
     "db:seed": "prisma db seed",
     "db:bootstrap": "tsx scripts/bootstrap.ts",
+    "db:sync-roles": "tsx scripts/sync-roles.ts",
     "db:reset-data": "tsx scripts/reset-data.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force"

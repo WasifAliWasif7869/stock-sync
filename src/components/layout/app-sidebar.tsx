@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_SECTIONS, BRAND } from "@/components/layout/nav-config";
+import { NAV_SECTIONS, BRAND, canSeeNavItem } from "@/components/layout/nav-config";
 import { useSession } from "@/components/layout/session-context";
 import {
   Sidebar,
@@ -52,9 +52,7 @@ export function AppSidebar() {
 
       <SidebarContent>
         {NAV_SECTIONS.map((section) => {
-          const items = section.items.filter(
-            (item) => !item.permission || can(item.permission),
-          );
+          const items = section.items.filter((item) => canSeeNavItem(item, can));
           if (items.length === 0) return null;
 
           return (

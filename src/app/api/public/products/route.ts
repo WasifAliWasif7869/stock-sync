@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { publicRoute, readQuery } from "@/lib/http/route";
+import { sessionCan } from "@/lib/auth/session";
 import { listPublicProducts } from "@/modules/public/service";
 
 const querySchema = z.object({
@@ -16,5 +17,5 @@ const querySchema = z.object({
 
 export const GET = publicRoute(async ({ searchParams }) => {
   const query = readQuery(searchParams, querySchema);
-  return listPublicProducts(query);
+  return listPublicProducts(query, await sessionCan("catalog.price"));
 });

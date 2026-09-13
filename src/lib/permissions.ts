@@ -17,6 +17,11 @@ export const PERMISSIONS = {
   "brand.view": { group: "Catalog", label: "View brands" },
   "brand.manage": { group: "Catalog", label: "Manage brands" },
 
+  "catalog.price": {
+    group: "Storefront",
+    label: "See selling prices on the public catalog",
+  },
+
   "inventory.view": { group: "Inventory", label: "View inventory & stock movements" },
   "inventory.adjust": { group: "Inventory", label: "Adjust stock" },
   "inventory.valuation": { group: "Inventory", label: "View inventory valuation" },
@@ -61,6 +66,10 @@ export const PERMISSIONS = {
 
   "user.view": { group: "Administration", label: "View users" },
   "user.manage": { group: "Administration", label: "Manage users" },
+  "user.shopkeeper": {
+    group: "Administration",
+    label: "Manage shop keeper accounts",
+  },
   "role.manage": { group: "Administration", label: "Manage roles & permissions" },
   "settings.view": { group: "Administration", label: "View settings" },
   "settings.manage": { group: "Administration", label: "Manage settings" },
@@ -83,6 +92,12 @@ export const ROLES = {
     label: "Staff",
     description: "Front-desk operations: sales, invoices and stock look-ups.",
   },
+  SHOPKEEPER: {
+    name: "SHOPKEEPER",
+    label: "Shop keeper",
+    description:
+      "Trade customer: browses the public catalog and sees selling prices. No back-office access.",
+  },
 } as const;
 
 export type RoleName = keyof typeof ROLES;
@@ -100,6 +115,7 @@ const MANAGER_PERMISSIONS: PermissionKey[] = [
   "category.manage",
   "brand.view",
   "brand.manage",
+  "catalog.price",
   "inventory.view",
   "inventory.adjust",
   "inventory.valuation",
@@ -131,6 +147,7 @@ const MANAGER_PERMISSIONS: PermissionKey[] = [
   "report.financial",
   "report.export",
   "settings.view",
+  "user.shopkeeper",
 ];
 
 const STAFF_PERMISSIONS: PermissionKey[] = [
@@ -138,6 +155,7 @@ const STAFF_PERMISSIONS: PermissionKey[] = [
   "product.view",
   "category.view",
   "brand.view",
+  "catalog.price",
   "inventory.view",
   "inventory.adjust",
   "sale.view",
@@ -151,10 +169,13 @@ const STAFF_PERMISSIONS: PermissionKey[] = [
   "report.view",
 ];
 
+const SHOPKEEPER_PERMISSIONS: PermissionKey[] = ["catalog.price"];
+
 export const ROLE_PERMISSIONS: Record<RoleName, PermissionKey[]> = {
   ADMIN: ALL_PERMISSIONS,
   MANAGER: MANAGER_PERMISSIONS,
   STAFF: STAFF_PERMISSIONS,
+  SHOPKEEPER: SHOPKEEPER_PERMISSIONS,
 };
 
 export const hasPermission = (

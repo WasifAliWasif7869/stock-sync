@@ -57,7 +57,7 @@ async function main() {
 
   const { permissions, roles } = await seedPermissionsAndRoles(prisma);
   console.log(`  permissions       ${permissions}`);
-  console.log(`  roles             ${roles} (admin, manager, staff)`);
+  console.log(`  roles             ${roles} (admin, manager, staff, shop keeper)`);
 
   const categories = await seedExpenseCategories(prisma);
   console.log(`  expense categories ${categories}`);
