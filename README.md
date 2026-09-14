@@ -133,7 +133,7 @@ Then fill in `.env`:
 ```bash
 npx prisma generate
 npx prisma migrate dev     # first run creates the schema
-npx prisma db seed         # realistic demo data
+npm run db:bootstrap       # reference data and one admin account
 ```
 
 ### 4. Run
@@ -186,11 +186,8 @@ session and permission checks.
    ```bash
    npx prisma migrate deploy
 
-   # A. Real use — reference data and one admin account, nothing else:
+   # Reference data and one admin account:
    npm run db:bootstrap -- --email you@company.com --password 'your-password'
-
-   # B. Or the full demo dataset instead:
-   npx prisma db seed
 
    npm run db:check          # confirms connection, migrations and row counts
    ```
@@ -311,9 +308,8 @@ permissions after changing `src/lib/permissions.ts`.
 | `npm run lint`       | ESLint                                              |
 | `npm run db:migrate` | Create and apply a migration in development         |
 | `npm run db:deploy`  | Apply pending migrations (production)               |
-| `npm run db:seed`    | Seed demo data                                      |
 | `npm run db:studio`  | Prisma Studio                                       |
-| `npm run db:reset`   | Drop, re-migrate and re-seed                        |
+| `npm run db:reset`   | Drop and re-migrate (no data is re-created)         |
 
 ---
 
@@ -536,7 +532,7 @@ src/
     invoices/ payments/ expenses/ reports/ users/ settings/ public/
 prisma/
   schema.prisma             data model
-  seed.ts                   demo data
+  reference-data.ts         roles, permissions and expense categories
 public/
   sw.js                     service worker
   icons/                    PWA icons (any + maskable)
@@ -563,7 +559,7 @@ never drifts when a product's purchase cost changes later.
 ### Permissions
 
 `src/lib/permissions.ts` is the single source of truth. Roles and permissions are
-rows in the database (seeded from that file), the session loads the granted keys,
+rows in the database (synced from that file via `npm run db:sync-roles`), the session loads the granted keys,
 and every API route declares what it requires:
 
 ```ts
