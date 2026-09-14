@@ -24,7 +24,6 @@ export const metadata: Metadata = {
   },
   description:
     "Inventory, sales, purchasing and financials for small and medium businesses.",
-  manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     title: "StockSync",
@@ -55,6 +54,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col bg-background text-foreground">
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
         <Providers>{children}</Providers>
         <ServiceWorkerRegistrar />
       </body>
