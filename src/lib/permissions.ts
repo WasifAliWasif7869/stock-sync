@@ -17,6 +17,9 @@ export const PERMISSIONS = {
   "brand.view": { group: "Catalog", label: "View brands" },
   "brand.manage": { group: "Catalog", label: "Manage brands" },
 
+  "branch.view": { group: "Branches", label: "View branches" },
+  "branch.manage": { group: "Branches", label: "Manage branches" },
+
   "catalog.price": {
     group: "Storefront",
     label: "See selling prices on the public catalog",
@@ -115,6 +118,8 @@ const MANAGER_PERMISSIONS: PermissionKey[] = [
   "category.manage",
   "brand.view",
   "brand.manage",
+  "branch.view",
+  "branch.manage",
   "catalog.price",
   "inventory.view",
   "inventory.adjust",
@@ -155,6 +160,7 @@ const STAFF_PERMISSIONS: PermissionKey[] = [
   "product.view",
   "category.view",
   "brand.view",
+  "branch.view",
   "catalog.price",
   "inventory.view",
   "inventory.adjust",

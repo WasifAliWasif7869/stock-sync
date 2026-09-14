@@ -26,8 +26,8 @@ model Role {
 }
 
 model Permission {
-  id          String   @id @default(cuid())
-  key         String   @unique
+  id          String  @id @default(cuid())
+  key         String  @unique
   group       String
   label       String
   description String?
@@ -131,6 +131,21 @@ model Brand {
   products Product[]
 }
 
+model Branch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  code      String   @unique
+  address   String?
+  phone     String?
+  email     String?
+  isActive  Boolean  @default(true)
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+}
+
 enum ProductUnit {
   PCS
   BOX
@@ -169,9 +184,9 @@ model Product {
   brand     Brand?    @relation(fields: [brandId], references: [id])
   createdBy User?     @relation(fields: [createdById], references: [id])
 
-  images    ProductImage[]
-  movements StockMovement[]
-  saleItems SaleItem[]
+  images        ProductImage[]
+  movements     StockMovement[]
+  saleItems     SaleItem[]
   purchaseItems PurchaseItem[]
 
   @@index([categoryId])
@@ -462,21 +477,21 @@ enum PaymentDirection {
 }
 
 model Payment {
-  id         String           @id @default(cuid())
-  number     String           @unique
-  direction  PaymentDirection
-  amount     Decimal          @db.Decimal(18, 2)
-  method     PaymentMethod    @default(CASH)
-  reference  String?
-  date       DateTime
-  notes      String?
-  customerId String?
-  vendorId   String?
-  saleId     String?
-  purchaseId String?
-  invoiceId  String?
+  id          String           @id @default(cuid())
+  number      String           @unique
+  direction   PaymentDirection
+  amount      Decimal          @db.Decimal(18, 2)
+  method      PaymentMethod    @default(CASH)
+  reference   String?
+  date        DateTime
+  notes       String?
+  customerId  String?
+  vendorId    String?
+  saleId      String?
+  purchaseId  String?
+  invoiceId   String?
   createdById String?
-  createdAt  DateTime         @default(now())
+  createdAt   DateTime         @default(now())
 
   customer  Customer? @relation(fields: [customerId], references: [id])
   vendor    Vendor?   @relation(fields: [vendorId], references: [id])

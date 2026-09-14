@@ -81,6 +81,12 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Tags,
         permission: "brand.view",
       },
+      {
+        title: "Branches",
+        href: "/dashboard/branches",
+        icon: Building2,
+        permission: "branch.view",
+      },
     ],
   },
   {
