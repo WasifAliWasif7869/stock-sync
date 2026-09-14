@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { api, ApiClientError } from "@/lib/api-client";
+import { compressImage } from "@/lib/compress-image";
 import { cn } from "@/lib/utils";
 import { useCameraSupported } from "@/hooks/use-camera-supported";
 import { CameraCaptureDialog } from "@/components/shared/camera-capture-dialog";
@@ -105,7 +106,7 @@ export function ImageUploader({
       const results: UploadResponse[] = [];
       for (const job of jobs) {
         const form = new FormData();
-        if (job.kind === "file") form.append("file", job.file);
+        if (job.kind === "file") form.append("file", await compressImage(job.file));
         else form.append("url", job.url);
         form.append("folder", folder);
         const response = await fetch("/api/uploads", { method: "POST", body: form });

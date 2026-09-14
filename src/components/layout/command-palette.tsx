@@ -12,7 +12,7 @@ import {
   QUICK_ACTIONS,
   canSeeNavItem,
 } from "@/components/layout/nav-config";
-import { useSession } from "@/components/layout/session-context";
+import { useBranding, useSession } from "@/components/layout/session-context";
 import type { ProductSearchResult } from "@/modules/products/types";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/command";
 
 export function CommandPalette() {
+  const { name: brandName } = useBranding();
   const router = useRouter();
   const { can, currencySymbol } = useSession();
   const [open, setOpen] = useState(false);
@@ -92,7 +93,7 @@ export function CommandPalette() {
       <CommandDialog
         open={open}
         onOpenChange={setOpen}
-        title="Search StockSync"
+        title={`Search ${brandName}`}
         description="Jump to a page or find a product by name, SKU or barcode."
       >
         <Command shouldFilter={false}>

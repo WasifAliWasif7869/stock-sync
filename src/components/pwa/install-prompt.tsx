@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useBranding } from "@/components/layout/session-context";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -42,6 +43,7 @@ const detectIos = () => {
  * such event, so there we show the manual Add to Home Screen steps instead.
  */
 export function InstallPrompt({ className }: { className?: string }) {
+  const { name: brandName } = useBranding();
   const standalone = useStandalone();
   const isMobile = useIsMobile();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
@@ -93,7 +95,7 @@ export function InstallPrompt({ className }: { className?: string }) {
       >
         <Download className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium">Install StockSync</p>
+          <p className="truncate text-xs font-medium">Install {brandName}</p>
           <p className="truncate text-[11px] text-muted-foreground">
             Full screen, works faster
           </p>
@@ -119,7 +121,7 @@ export function InstallPrompt({ className }: { className?: string }) {
       <Dialog open={iosHelpOpen} onOpenChange={setIosHelpOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add StockSync to your home screen</DialogTitle>
+            <DialogTitle>Add {brandName} to your home screen</DialogTitle>
             <DialogDescription>
               Safari installs web apps from the share menu.
             </DialogDescription>

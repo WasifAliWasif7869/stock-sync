@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getSessionUser } from "@/lib/auth/session";
+import { storage } from "@/lib/storage";
 import { getSettings } from "@/modules/settings/service";
 import { SessionProvider } from "@/components/layout/session-context";
 import { AppSidebar } from "@/components/layout/app-sidebar";
@@ -15,7 +16,14 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
   const settings = await getSettings();
 
   return (
-    <SessionProvider user={user} currencySymbol={settings.currencySymbol}>
+    <SessionProvider
+      user={user}
+      currencySymbol={settings.currencySymbol}
+      branding={{
+        name: settings.businessName,
+        logoUrl: storage.getUrl(settings.logoKey),
+      }}
+    >
       <SidebarProvider>
         <AppSidebar />
         <SidebarInset className="min-w-0">

@@ -1,9 +1,11 @@
 import Link from "next/link";
+import Image from "next/image";
 import type { Metadata } from "next";
 import { Boxes } from "lucide-react";
 import { getSessionUser } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/permissions";
 import { getSiteBranding, sharePreview } from "@/lib/metadata";
+import { storage } from "@/lib/storage";
 import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories } from "@/modules/public/service";
 import { PublicNav } from "@/modules/public/components/public-nav";
@@ -27,6 +29,8 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
     getSessionUser(),
   ]);
 
+  const logoUrl = storage.getUrl(settings.logoKey);
+
   // Shop keepers have no back office, so their button goes to their account.
   const destination = !user
     ? { href: "/login", label: "Sign in" }
@@ -39,9 +43,21 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
       <header className="safe-top sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold">
-            <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-              <Boxes className="size-4" />
-            </span>
+            {logoUrl ? (
+              <span className="relative size-7 overflow-hidden rounded-md bg-muted">
+                <Image
+                  src={logoUrl}
+                  alt=""
+                  fill
+                  sizes="28px"
+                  className="object-contain"
+                />
+              </span>
+            ) : (
+              <span className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                <Boxes className="size-4" />
+              </span>
+            )}
             <span className="hidden sm:inline">{settings.businessName}</span>
           </Link>
 

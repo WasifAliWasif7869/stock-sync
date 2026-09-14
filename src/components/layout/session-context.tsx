@@ -4,11 +4,17 @@ import { createContext, useContext, useMemo } from "react";
 import type { SessionUser } from "@/lib/auth/session";
 import type { PermissionKey } from "@/lib/permissions";
 
+export interface Branding {
+  name: string;
+  logoUrl: string | null;
+}
+
 interface SessionContextValue {
   user: SessionUser;
   can: (permission: PermissionKey) => boolean;
   canAny: (permissions: PermissionKey[]) => boolean;
   currencySymbol: string;
+  branding: Branding;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -16,10 +22,12 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({
   user,
   currencySymbol,
+  branding,
   children,
 }: {
   user: SessionUser;
   currencySymbol: string;
+  branding: Branding;
   children: React.ReactNode;
 }) {
   const value = useMemo<SessionContextValue>(() => {
@@ -27,10 +35,11 @@ export function SessionProvider({
     return {
       user,
       currencySymbol,
+      branding,
       can: (permission) => granted.has(permission),
       canAny: (permissions) => permissions.some((p) => granted.has(p)),
     };
-  }, [user, currencySymbol]);
+  }, [user, currencySymbol, branding]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -50,4 +59,8 @@ export function useCan(permission: PermissionKey): boolean {
 
 export function useCurrency(): string {
   return useSession().currencySymbol;
+}
+
+export function useBranding(): Branding {
+  return useSession().branding;
 }

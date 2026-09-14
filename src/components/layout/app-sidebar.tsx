@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { NAV_SECTIONS, BRAND, canSeeNavItem } from "@/components/layout/nav-config";
 import { useSession } from "@/components/layout/session-context";
@@ -22,7 +23,7 @@ import { InstallPrompt } from "@/components/pwa/install-prompt";
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { can } = useSession();
+  const { can, branding } = useSession();
   const BrandIcon = BRAND.icon;
 
   const isActive = (href: string, exact?: boolean) =>
@@ -35,11 +36,25 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
-                  <BrandIcon className="size-4" />
-                </div>
+                {branding.logoUrl ? (
+                  <div className="relative aspect-square size-8 overflow-hidden rounded-md bg-muted">
+                    <Image
+                      src={branding.logoUrl}
+                      alt=""
+                      fill
+                      sizes="32px"
+                      className="object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
+                    <BrandIcon className="size-4" />
+                  </div>
+                )}
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">{BRAND.name}</span>
+                  <span className="truncate font-semibold">
+                    {branding.name || BRAND.name}
+                  </span>
                   <span className="truncate text-xs text-muted-foreground">
                     {BRAND.tagline}
                   </span>
