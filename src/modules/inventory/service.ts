@@ -275,11 +275,35 @@ export interface InventoryRow {
 
 export async function listInventory(query: z.infer<typeof inventoryQuerySchema>) {
   const clauses: Prisma.ProductWhereInput[] = [{ isArchived: false }];
+  const branchId = query.branchId;
 
-  if (query.stock === "in_stock") clauses.push({ stock: { gt: 0 } });
-  if (query.stock === "out_of_stock") clauses.push({ stock: { lte: 0 } });
-  if (query.stock === "low_stock") {
-    clauses.push(LOW_STOCK_WHERE as Prisma.ProductWhereInput);
+  if (branchId) {
+    // With a branch selected the balance lives on StockLevel, so the stock
+    // filters have to go through the relation rather than the cached total.
+    const held = { branchId, quantity: { gt: 0 } };
+    if (query.stock === "in_stock") clauses.push({ stockLevels: { some: held } });
+    if (query.stock === "out_of_stock") {
+      clauses.push({ NOT: { stockLevels: { some: held } } });
+    }
+    if (query.stock === "low_stock") {
+      // The reorder point lives on Product, which Prisma cannot compare against
+      // a related StockLevel row, so the matching ids are resolved up front.
+      const low = await prisma.$queryRaw<{ id: string }[]>`
+        SELECT sl."productId" AS id
+        FROM "StockLevel" sl
+        JOIN "Product" p ON p.id = sl."productId"
+        WHERE sl."branchId" = ${branchId}
+          AND sl."quantity" > 0
+          AND sl."quantity" <= p."minStock"
+      `;
+      clauses.push({ id: { in: low.map((row) => row.id) } });
+    }
+  } else {
+    if (query.stock === "in_stock") clauses.push({ stock: { gt: 0 } });
+    if (query.stock === "out_of_stock") clauses.push({ stock: { lte: 0 } });
+    if (query.stock === "low_stock") {
+      clauses.push(LOW_STOCK_WHERE as Prisma.ProductWhereInput);
+    }
   }
 
   if (query.categoryId) {
@@ -301,9 +325,10 @@ export async function listInventory(query: z.infer<typeof inventoryQuerySchema>)
 
   // Value-based sorts are computed, so they are ordered in memory over the page
   // set after a broad fetch; column sorts go straight to the database.
-  const computedSort = ["stockValue", "sellingValue", "potentialProfit"].includes(
-    query.sort,
-  );
+  const computedSort =
+    ["stockValue", "sellingValue", "potentialProfit"].includes(query.sort) ||
+    // Sorting by quantity at a branch cannot use the cached product total.
+    Boolean(branchId && query.sort === "stock");
 
   const [products, total, totals] = await Promise.all([
     prisma.product.findMany({
@@ -318,6 +343,9 @@ export async function listInventory(query: z.infer<typeof inventoryQuerySchema>)
         purchaseCost: true,
         sellingPrice: true,
         category: { select: { name: true } },
+        ...(branchId
+          ? { stockLevels: { where: { branchId }, select: { quantity: true } } }
+          : {}),
       },
       ...(computedSort
         ? {}
@@ -335,40 +363,54 @@ export async function listInventory(query: z.infer<typeof inventoryQuerySchema>)
         units: Prisma.Decimal | null;
       }[]
     >`
-      SELECT SUM("stock" * "purchaseCost") AS cost,
-             SUM("stock" * "sellingPrice") AS selling,
-             SUM("stock")                  AS units
-      FROM "Product"
-      WHERE "isArchived" = false AND "stock" > 0
+      SELECT SUM(q * p."purchaseCost") AS cost,
+             SUM(q * p."sellingPrice")    AS selling,
+             SUM(q)                       AS units
+      FROM (
+        SELECT pr.id,
+               CASE WHEN ${branchId}::text IS NULL
+                    THEN pr."stock"
+                    ELSE COALESCE(sl."quantity", 0)
+               END AS q
+        FROM "Product" pr
+        LEFT JOIN "StockLevel" sl
+          ON sl."productId" = pr.id AND sl."branchId" = ${branchId}::text
+        WHERE pr."isArchived" = false
+      ) t
+      JOIN "Product" p ON p.id = t.id
+      WHERE t.q > 0
     `,
   ]);
 
   let rows: InventoryRow[] = products.map((product) => {
-    const stockValue = money(product.stock.mul(product.purchaseCost));
-    const sellingValue = money(product.stock.mul(product.sellingPrice));
+    const onHand = branchId
+      ? (product.stockLevels?.[0]?.quantity ?? qty(0))
+      : product.stock;
+    const stockValue = money(onHand.mul(product.purchaseCost));
+    const sellingValue = money(onHand.mul(product.sellingPrice));
     return {
       id: product.id,
       name: product.name,
       sku: product.sku,
       unit: product.unit,
       category: product.category?.name ?? null,
-      stock: product.stock.toString(),
+      stock: onHand.toString(),
       minStock: product.minStock.toString(),
       purchaseCost: product.purchaseCost.toString(),
       sellingPrice: product.sellingPrice.toString(),
       stockValue: stockValue.toString(),
       sellingValue: sellingValue.toString(),
       potentialProfit: sellingValue.sub(stockValue).toString(),
-      stockStatus: product.stock.lessThanOrEqualTo(0)
+      stockStatus: onHand.lessThanOrEqualTo(0)
         ? "out_of_stock"
-        : product.stock.lessThanOrEqualTo(product.minStock)
+        : onHand.lessThanOrEqualTo(product.minStock)
           ? "low_stock"
           : "in_stock",
     };
   });
 
   if (computedSort) {
-    const key = query.sort as "stockValue" | "sellingValue" | "potentialProfit";
+    const key = query.sort as "stock" | "stockValue" | "sellingValue" | "potentialProfit";
     rows.sort((a, b) =>
       query.direction === "asc"
         ? Number(a[key]) - Number(b[key])

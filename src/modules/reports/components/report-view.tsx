@@ -15,7 +15,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Download, Printer } from "lucide-react";
+import { Download, PackageSearch, Printer } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import {
@@ -26,6 +26,9 @@ import {
   formatPercent,
 } from "@/lib/format";
 import { useSession } from "@/components/layout/session-context";
+import { useBranchFilter } from "@/components/layout/branch-context";
+import { ProductCombobox } from "@/modules/products/components/product-combobox";
+import type { ProductSearchResult } from "@/modules/products/types";
 import type { ReportResult, ReportType } from "@/modules/reports/service";
 import { PageHeader } from "@/components/shared/page-header";
 import { ErrorState } from "@/components/shared/error-state";
@@ -59,6 +62,8 @@ const REPORT_TABS: { type: ReportType; label: string; permission?: string }[] = 
   { type: "purchases", label: "Purchases" },
   { type: "profit", label: "Profit & loss", permission: "report.financial" },
   { type: "inventory", label: "Inventory" },
+  { type: "product", label: "Product" },
+  { type: "branches", label: "Branches" },
   { type: "customers", label: "Customers" },
   { type: "vendors", label: "Vendors" },
 ];
@@ -66,18 +71,30 @@ const REPORT_TABS: { type: ReportType; label: string; permission?: string }[] = 
 export function ReportView({ type }: { type: ReportType }) {
   const pathname = usePathname();
   const { can, currencySymbol } = useSession();
+  const branchId = useBranchFilter();
+  const [product, setProduct] = useState<ProductSearchResult | null>(null);
   const [range, setRange] = useState<ResolvedRange>(() => ({
     preset: "month",
     ...resolvePreset("month"),
   }));
 
   const query = useQuery({
-    queryKey: ["report", type, range.from.toISOString(), range.to.toISOString()],
+    queryKey: [
+      "report",
+      type,
+      range.from.toISOString(),
+      range.to.toISOString(),
+      product?.id,
+      branchId,
+    ],
     queryFn: () =>
       api.get<ReportResult>(`/api/reports/${type}`, {
         from: range.from.toISOString(),
         to: range.to.toISOString(),
+        ...(product ? { productId: product.id } : {}),
+        ...(branchId ? { branchId } : {}),
       }),
+    enabled: type !== "product" || Boolean(product),
   });
 
   const exportCsv = (tableId: string) => {
@@ -86,6 +103,8 @@ export function ReportView({ type }: { type: ReportType }) {
       to: range.to.toISOString(),
       format: "csv",
       table: tableId,
+      ...(product ? { productId: product.id } : {}),
+      ...(branchId ? { branchId } : {}),
     });
     window.open(`/api/reports/${type}?${params.toString()}`, "_blank");
   };
@@ -151,7 +170,33 @@ export function ReportView({ type }: { type: ReportType }) {
         })}
       </nav>
 
-      {query.error ? (
+      {type === "product" ? (
+        <div className="no-print flex flex-wrap items-end gap-3 rounded-md border bg-muted/20 p-3">
+          <div className="min-w-64 flex-1">
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">Product</p>
+            <ProductCombobox
+              includeInactive
+              value={product?.id ?? null}
+              onSelect={setProduct}
+              placeholder="Choose a product to report on…"
+            />
+          </div>
+          {product ? (
+            <p className="pb-2 text-xs text-muted-foreground">
+              Showing every movement, sale and purchase for{" "}
+              <span className="font-medium text-foreground">{product.name}</span>.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {type === "product" && !product ? (
+        <EmptyState
+          icon={PackageSearch}
+          title="Pick a product"
+          description="Choose a product above to see its stock by branch and full movement ledger."
+        />
+      ) : query.error ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : query.isLoading ? (
         <div className="space-y-4">

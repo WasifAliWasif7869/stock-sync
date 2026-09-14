@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { useBranchFilter } from "@/components/layout/branch-context";
 import type { ColumnDef } from "@tanstack/react-table";
 import type { StockMovementType } from "@prisma/client";
 import { ArrowLeftRight, Search } from "lucide-react";
@@ -75,11 +76,14 @@ export function MovementsView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced]);
 
+  const branchId = useBranchFilter();
+
   const query = useQuery({
-    queryKey: ["movements", state],
+    queryKey: ["movements", state, branchId],
     queryFn: () =>
       api.get<MovementsResponse>("/api/inventory/movements", {
         q: state.q || undefined,
+        branchId,
         type: state.type,
         productId: state.productId || undefined,
         page: state.page,

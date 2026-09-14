@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { useBranchFilter } from "@/components/layout/branch-context";
 import type { ColumnDef, SortingState } from "@tanstack/react-table";
 import {
   Boxes,
@@ -76,11 +77,14 @@ export function InventoryView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debounced]);
 
+  const branchId = useBranchFilter();
+
   const query = useQuery({
-    queryKey: ["inventory", state],
+    queryKey: ["inventory", state, branchId],
     queryFn: () =>
       api.get<InventoryResponse>("/api/inventory", {
         q: state.q || undefined,
+        branchId,
         categoryId: state.categoryId || undefined,
         stock: state.stock,
         sort: state.sort,

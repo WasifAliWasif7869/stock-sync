@@ -51,7 +51,7 @@ export function CategoryCombobox({
   const selected = options.find((option) => option.id === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}

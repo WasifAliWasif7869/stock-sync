@@ -109,6 +109,7 @@ export const productListQuerySchema = z.object({
   direction: z.enum(["asc", "desc"]).default("desc"),
   categoryId: z.string().optional(),
   brandId: z.string().optional(),
+  branchId: z.string().optional(),
   status: z.enum(["active", "inactive", "archived", "all"]).default("active"),
   visibility: z.enum(["public", "private", "all"]).default("all"),
   stock: z.enum(["in_stock", "low_stock", "out_of_stock", "all"]).default("all"),
@@ -120,6 +121,7 @@ export type ProductListQuery = z.infer<typeof productListQuerySchema>;
 
 export const productSearchQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
+  branchId: z.string().optional(),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
   includeInactive: z.coerce.boolean().default(false),
 });

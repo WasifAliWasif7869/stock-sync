@@ -31,6 +31,8 @@ interface ProductComboboxProps {
   className?: string;
   includeInactive?: boolean;
   autoFocus?: boolean;
+  /** Shows and searches stock at this branch instead of the overall total. */
+  branchId?: string;
 }
 
 export function ProductCombobox({
@@ -42,6 +44,7 @@ export function ProductCombobox({
   className,
   includeInactive = false,
   autoFocus = false,
+  branchId,
 }: ProductComboboxProps) {
   const { currencySymbol } = useSession();
   const [open, setOpen] = useState(false);
@@ -54,12 +57,13 @@ export function ProductCombobox({
   const [scanning, setScanning] = useState(false);
 
   const results = useQuery({
-    queryKey: ["product-search", debounced, includeInactive],
+    queryKey: ["product-search", debounced, includeInactive, branchId],
     queryFn: () =>
       api.get<{ rows: ProductSearchResult[] }>("/api/products/search", {
         q: debounced,
         pageSize: 20,
         includeInactive: includeInactive ? "true" : "false",
+        ...(branchId ? { branchId } : {}),
       }),
     enabled: open,
     placeholderData: (previous) => previous,
@@ -89,7 +93,7 @@ export function ProductCombobox({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"

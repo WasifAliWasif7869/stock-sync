@@ -21,6 +21,8 @@ export interface ProductListItem {
   sellingPrice: string;
   purchaseCost: string | null;
   stock: string;
+  /** Quantity at the branch being viewed, or null when viewing every branch. */
+  branchStock: string | null;
   minStock: string;
   maxStock: string | null;
   isActive: boolean;
@@ -52,6 +54,8 @@ export interface ProductSearchResult {
   barcode: string | null;
   unit: ProductUnit;
   stock: string;
+  /** Quantity at the requested branch, when one was given. */
+  branchStock: string | null;
   sellingPrice: string;
   purchaseCost: string | null;
   primaryImageUrl: string | null;

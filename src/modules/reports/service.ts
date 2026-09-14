@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { NotFoundError } from "@/lib/http/errors";
 import { D, marginPercent, money } from "@/lib/money";
 
 export interface ReportRange {
@@ -748,6 +749,8 @@ export const REPORT_TYPES = [
   "purchases",
   "profit",
   "inventory",
+  "product",
+  "branches",
   "customers",
   "vendors",
 ] as const;
@@ -757,8 +760,13 @@ export type ReportType = (typeof REPORT_TYPES)[number];
 export async function runReport(
   type: ReportType,
   range: ReportRange,
+  options: { productId?: string; branchId?: string } = {},
 ): Promise<ReportResult> {
   switch (type) {
+    case "product":
+      return productReport(range, options.productId, options.branchId);
+    case "branches":
+      return branchReport(range);
     case "sales":
       return salesReport(range);
     case "purchases":
@@ -787,4 +795,242 @@ export function tableToCsv(table: ReportTable): string {
     .join("\n");
 
   return `${header}\n${body}`;
+}
+
+/**
+ * Everything that happened to one product: where its stock sits now, what it
+ * sold and bought in the period, and the movement ledger behind those numbers.
+ */
+export async function productReport(
+  range: ReportRange,
+  productId?: string,
+  branchId?: string,
+): Promise<ReportResult> {
+  if (!productId) {
+    return {
+      title: "Product report",
+      summary: [],
+      tables: [],
+    };
+  }
+
+  const product = await prisma.product.findUnique({
+    where: { id: productId },
+    select: {
+      id: true,
+      name: true,
+      sku: true,
+      unit: true,
+      stock: true,
+      minStock: true,
+      purchaseCost: true,
+      sellingPrice: true,
+    },
+  });
+  if (!product) throw new NotFoundError("Product not found.");
+
+  const branchWhere = branchId ? { branchId } : {};
+  const period = { gte: range.from, lte: range.to };
+
+  const [levels, movements, soldAgg, boughtAgg] = await Promise.all([
+    prisma.stockLevel.findMany({
+      where: { productId, ...branchWhere },
+      select: {
+        quantity: true,
+        branch: { select: { name: true, code: true, isDefault: true } },
+      },
+      orderBy: { branch: { name: "asc" } },
+    }),
+    prisma.stockMovement.findMany({
+      where: { productId, ...branchWhere, createdAt: period },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      select: {
+        createdAt: true,
+        type: true,
+        quantity: true,
+        balanceAfter: true,
+        unitCost: true,
+        reason: true,
+        branch: { select: { name: true } },
+        user: { select: { name: true } },
+      },
+    }),
+    prisma.saleItem.aggregate({
+      where: {
+        productId,
+        sale: { status: "COMPLETED", date: period, ...branchWhere },
+      },
+      _sum: { quantity: true, total: true, costTotal: true },
+    }),
+    prisma.purchaseItem.aggregate({
+      where: {
+        productId,
+        purchase: { status: "COMPLETED", date: period, ...branchWhere },
+      },
+      _sum: { quantity: true, total: true },
+    }),
+  ]);
+
+  const soldQty = soldAgg._sum.quantity ?? D(0);
+  const soldValue = soldAgg._sum.total ?? D(0);
+  const soldCost = soldAgg._sum.costTotal ?? D(0);
+  const boughtQty = boughtAgg._sum.quantity ?? D(0);
+  const boughtValue = boughtAgg._sum.total ?? D(0);
+  const onHand = levels.reduce((sum, level) => sum.add(level.quantity), D(0));
+
+  return {
+    title: `${product.name} (${product.sku})`,
+    summary: [
+      { label: "On hand", value: onHand.toString(), format: "number" },
+      { label: "Sold", value: soldQty.toString(), format: "number" },
+      { label: "Purchased", value: boughtQty.toString(), format: "number" },
+      { label: "Sales value", value: money(soldValue).toString(), format: "money" },
+      {
+        label: "Gross profit",
+        value: money(soldValue.sub(soldCost)).toString(),
+        format: "money",
+      },
+      {
+        label: "Purchase value",
+        value: money(boughtValue).toString(),
+        format: "money",
+      },
+    ],
+    tables: [
+      {
+        id: "branches",
+        title: "Stock by branch",
+        table: {
+          columns: [
+            { key: "branch", label: "Branch" },
+            { key: "quantity", label: "On hand", align: "right", format: "number" },
+          ],
+          rows: levels.map((level) => ({
+            branch: level.branch.isDefault
+              ? `${level.branch.name} (head)`
+              : level.branch.name,
+            quantity: level.quantity.toString(),
+          })),
+        },
+      },
+      {
+        id: "ledger",
+        title: "Movement ledger",
+        table: {
+          columns: [
+            { key: "date", label: "Date", format: "date" },
+            { key: "branch", label: "Branch" },
+            { key: "type", label: "Type" },
+            { key: "quantity", label: "Change", align: "right", format: "number" },
+            { key: "balance", label: "Balance", align: "right", format: "number" },
+            { key: "unitCost", label: "Unit cost", align: "right", format: "money" },
+            { key: "reason", label: "Reason" },
+            { key: "user", label: "By" },
+          ],
+          rows: movements.map((movement) => ({
+            date: movement.createdAt.toISOString(),
+            branch: movement.branch.name,
+            type: movement.type,
+            quantity: movement.quantity.toString(),
+            balance: movement.balanceAfter.toString(),
+            unitCost: movement.unitCost?.toString() ?? null,
+            reason: movement.reason,
+            user: movement.user?.name ?? null,
+          })),
+        },
+      },
+    ],
+  };
+}
+
+/** Side-by-side branch performance for the period. */
+export async function branchReport(range: ReportRange): Promise<ReportResult> {
+  const period = { gte: range.from, lte: range.to };
+  const branches = await prisma.branch.findMany({
+    orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    select: { id: true, name: true, code: true },
+  });
+
+  const rows = await Promise.all(
+    branches.map(async (branch) => {
+      const [sales, purchases, stock] = await Promise.all([
+        prisma.sale.aggregate({
+          where: { branchId: branch.id, status: "COMPLETED", date: period },
+          _sum: { total: true, cogs: true, grossProfit: true },
+          _count: true,
+        }),
+        prisma.purchase.aggregate({
+          where: { branchId: branch.id, status: "COMPLETED", date: period },
+          _sum: { total: true },
+          _count: true,
+        }),
+        prisma.stockLevel.aggregate({
+          where: { branchId: branch.id },
+          _sum: { quantity: true },
+        }),
+      ]);
+
+      return {
+        branch: branch.name,
+        code: branch.code,
+        sales: sales._count,
+        salesValue: money(sales._sum.total ?? D(0)).toString(),
+        grossProfit: money(sales._sum.grossProfit ?? D(0)).toString(),
+        purchases: purchases._count,
+        purchaseValue: money(purchases._sum.total ?? D(0)).toString(),
+        onHand: (stock._sum.quantity ?? D(0)).toString(),
+      };
+    }),
+  );
+
+  return {
+    title: "Branch performance",
+    summary: [
+      { label: "Branches", value: String(branches.length), format: "number" },
+      {
+        label: "Total sales",
+        value: money(
+          rows.reduce((sum, row) => sum.add(D(row.salesValue)), D(0)),
+        ).toString(),
+        format: "money",
+      },
+      {
+        label: "Total gross profit",
+        value: money(
+          rows.reduce((sum, row) => sum.add(D(row.grossProfit)), D(0)),
+        ).toString(),
+        format: "money",
+      },
+    ],
+    tables: [
+      {
+        id: "branches",
+        title: "By branch",
+        table: {
+          columns: [
+            { key: "branch", label: "Branch" },
+            { key: "code", label: "Code" },
+            { key: "sales", label: "Sales", align: "right", format: "number" },
+            { key: "salesValue", label: "Sales value", align: "right", format: "money" },
+            {
+              key: "grossProfit",
+              label: "Gross profit",
+              align: "right",
+              format: "money",
+            },
+            { key: "purchases", label: "Purchases", align: "right", format: "number" },
+            {
+              key: "purchaseValue",
+              label: "Purchase value",
+              align: "right",
+              format: "money",
+            },
+            { key: "onHand", label: "On hand", align: "right", format: "number" },
+          ],
+          rows,
+        },
+      },
+    ],
+  };
 }

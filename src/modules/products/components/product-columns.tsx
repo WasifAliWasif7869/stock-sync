@@ -29,6 +29,8 @@ import {
 
 export interface ProductColumnOptions {
   canSeeCost: boolean;
+  /** Shown as an extra column when a single branch is being viewed. */
+  branchLabel?: string | null;
   canUpdate: boolean;
   canDelete: boolean;
   currencySymbol: string;
@@ -47,6 +49,7 @@ export const PRODUCT_COLUMN_LABELS: { id: string; label: string }[] = [
   { id: "purchaseCost", label: "Cost" },
   { id: "sellingPrice", label: "Price" },
   { id: "stock", label: "Stock" },
+  { id: "branchStock", label: "Branch stock" },
   { id: "stockStatus", label: "Stock status" },
   { id: "isPublic", label: "Visibility" },
   { id: "isActive", label: "Status" },
@@ -183,6 +186,20 @@ export function buildProductColumns(
       cell: ({ row }) => (
         <span className="tabular-nums">{formatQuantity(row.original.stock)}</span>
       ),
+    },
+    {
+      id: "branchStock",
+      enableSorting: false,
+      header: options.branchLabel ? `At ${options.branchLabel}` : "Branch stock",
+      meta: { align: "right" },
+      cell: ({ row }) =>
+        row.original.branchStock === null ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          <span className="font-medium tabular-nums">
+            {formatQuantity(row.original.branchStock)}
+          </span>
+        ),
     },
     {
       id: "stockStatus",

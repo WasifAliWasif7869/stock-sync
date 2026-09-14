@@ -12,6 +12,8 @@ import {
 const querySchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
+  productId: z.string().optional(),
+  branchId: z.string().optional(),
   format: z.enum(["json", "csv"]).default("json"),
   table: z.string().optional(),
 });
@@ -40,7 +42,11 @@ export const GET = route<Params>(
       ? new Date(query.from)
       : new Date(to.getFullYear(), to.getMonth(), 1);
 
-    const report = await runReport(type, { from, to });
+    const report = await runReport(
+      type,
+      { from, to },
+      { productId: query.productId, branchId: query.branchId },
+    );
 
     // Users without financial rights still get volumes, never money columns.
     const redacted = can("report.financial")

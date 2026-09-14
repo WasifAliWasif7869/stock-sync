@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { formatMoney, formatPercent, toDateInput, toNumber } from "@/lib/format";
 import { useSession } from "@/components/layout/session-context";
+import { useDefaultDocumentBranch } from "@/components/layout/branch-context";
+import { BranchSelect } from "@/components/shared/branch-select";
 import { PartyCombobox } from "@/components/shared/party-combobox";
 import {
   DocumentItemsEditor,
@@ -41,6 +43,8 @@ export function SaleFormView() {
   const [customerId, setCustomerId] = useState<string | null>(
     searchParams.get("customerId"),
   );
+  const defaultBranch = useDefaultDocumentBranch();
+  const [branchId, setBranchId] = useState<string | null>(null);
   const [date, setDate] = useState(toDateInput(new Date()));
   const [lines, setLines] = useState<DocumentLine[]>([]);
   const [discount, setDiscount] = useState("0");
@@ -68,6 +72,7 @@ export function SaleFormView() {
     mutationFn: () =>
       api.post<{ id: string; number: string }>("/api/sales", {
         customerId,
+        branchId: branchId ?? defaultBranch ?? null,
         date: new Date(date).toISOString(),
         status: "COMPLETED",
         items: lines.map((line) => ({
@@ -150,7 +155,7 @@ export function SaleFormView() {
         <div className="space-y-4 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Customer & date</CardTitle>
+              <CardTitle className="text-base">Customer, branch & date</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <Field>
@@ -162,6 +167,12 @@ export function SaleFormView() {
                 />
                 <FieldDescription>Leave empty for a walk-in cash sale.</FieldDescription>
               </Field>
+              <BranchSelect
+                id="sale-branch"
+                value={branchId ?? defaultBranch ?? null}
+                onChange={setBranchId}
+                description="Stock is taken from this branch."
+              />
               <Field>
                 <FieldLabel htmlFor="sale-date">Date</FieldLabel>
                 <Input

@@ -38,7 +38,7 @@ export function BrandCombobox({
   const selected = brands.find((brand) => brand.id === value);
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover modal open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           id={id}

@@ -56,10 +56,12 @@ model User {
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
   roleId       String
+  branchId     String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 
-  role Role @relation(fields: [roleId], references: [id])
+  role   Role    @relation(fields: [roleId], references: [id])
+  branch Branch? @relation(fields: [branchId], references: [id])
 
   sessions     Session[]
   auditLogs    AuditLog[]
@@ -73,6 +75,7 @@ model User {
   transfers    StockTransfer[]
 
   @@index([roleId])
+  @@index([branchId])
 }
 
 model Session {
@@ -150,6 +153,7 @@ model Branch {
   purchases    Purchase[]
   transfersOut StockTransfer[] @relation("TransferFrom")
   transfersIn  StockTransfer[] @relation("TransferTo")
+  users        User[]
 
   @@index([isActive])
 }

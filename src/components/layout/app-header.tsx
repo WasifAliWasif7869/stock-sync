@@ -11,6 +11,7 @@ import {
 } from "@/components/layout/nav-config";
 import { useSession } from "@/components/layout/session-context";
 import { CommandPalette } from "@/components/layout/command-palette";
+import { BranchSwitcher } from "@/components/layout/branch-switcher";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,6 +98,7 @@ export function AppHeader() {
       </Breadcrumb>
 
       <div className="ml-auto flex items-center gap-2">
+        <BranchSwitcher className="hidden sm:flex" />
         <CommandPalette />
         {actions.length > 0 ? (
           <DropdownMenu>

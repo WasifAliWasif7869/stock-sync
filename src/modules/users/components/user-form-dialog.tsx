@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { useBranches } from "@/modules/branches/api";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -41,8 +42,11 @@ export interface UserRecord {
   lastLoginAt: string | null;
   createdAt: string;
   role: { id: string; name: string; label: string };
+  branch: { id: string; name: string; code: string } | null;
   activeSessions: number;
 }
+
+const NO_BRANCH = "__none__";
 
 interface UserFormDialogProps {
   open: boolean;
@@ -59,6 +63,8 @@ export function UserFormDialog({
   roles,
   onSaved,
 }: UserFormDialogProps) {
+  const branches = useBranches().data?.rows ?? [];
+
   const form = useForm<UserFormValuesInput, unknown, UserFormInput>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -67,6 +73,7 @@ export function UserFormDialog({
       phone: "",
       password: "",
       roleId: roles[0]?.id ?? "",
+      branchId: "",
       isActive: true,
     },
   });
@@ -81,6 +88,7 @@ export function UserFormDialog({
             phone: user.phone ?? "",
             password: "",
             roleId: user.role.id,
+            branchId: user.branch?.id ?? "",
             isActive: user.isActive,
           }
         : {
@@ -89,6 +97,7 @@ export function UserFormDialog({
             phone: "",
             password: "",
             roleId: roles[0]?.id ?? "",
+            branchId: "",
             isActive: true,
           },
     );
@@ -192,6 +201,41 @@ export function UserFormDialog({
               )}
             />
             <FieldError errors={[form.formState.errors.roleId]} />
+          </Field>
+
+          <Field>
+            <FieldLabel htmlFor="user-branch">Branch</FieldLabel>
+            <Controller
+              control={form.control}
+              name="branchId"
+              render={({ field }) => (
+                <Select
+                  value={field.value || NO_BRANCH}
+                  onValueChange={(value) =>
+                    field.onChange(value === NO_BRANCH ? "" : value)
+                  }
+                >
+                  <SelectTrigger id="user-branch">
+                    <SelectValue placeholder="All branches" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_BRANCH}>All branches (no home)</SelectItem>
+                    {branches.map((branch) => (
+                      <SelectItem key={branch.id} value={branch.id}>
+                        {branch.name}
+                        <span className="ml-2 font-mono text-[10px] text-muted-foreground">
+                          {branch.code}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <FieldDescription>
+              Assigning a branch locks this account to it — sales and stock are recorded
+              there. Leave unset for owners who work across every branch.
+            </FieldDescription>
           </Field>
 
           <Field orientation="horizontal">

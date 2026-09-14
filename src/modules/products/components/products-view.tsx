@@ -18,6 +18,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSession } from "@/components/layout/session-context";
 import { useProducts } from "@/modules/products/api";
+import { useBranchContext, useBranchFilter } from "@/components/layout/branch-context";
 import type { ProductListItem } from "@/modules/products/types";
 import {
   PRODUCT_COLUMN_LABELS,
@@ -92,8 +93,12 @@ export function ProductsView() {
     }
   }, [state.q]);
 
+  const branchId = useBranchFilter();
+  const { activeBranch } = useBranchContext();
+
   const query = useProducts({
     q: state.q || undefined,
+    branchId,
     page: state.page,
     pageSize: state.pageSize,
     sort: state.sort,
@@ -152,6 +157,7 @@ export function ProductsView() {
       canUpdate,
       canDelete,
       currencySymbol,
+      branchLabel: activeBranch?.name ?? null,
       onToggleVisibility: (product: ProductListItem) => toggleVisibility.mutate(product),
       onArchive: setPendingArchive,
       onDelete: setPendingDelete,
@@ -159,7 +165,7 @@ export function ProductsView() {
         router.push(`/dashboard/products/new?duplicateFrom=${product.id}`),
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [canSeeCost, canUpdate, canDelete, currencySymbol],
+    [canSeeCost, canUpdate, canDelete, currencySymbol, activeBranch?.name],
   );
 
   const columns = useMemo(() => buildProductColumns(columnOptions), [columnOptions]);

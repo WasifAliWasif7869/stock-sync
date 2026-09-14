@@ -100,6 +100,12 @@ export const NAV_SECTIONS: NavSection[] = [
         exact: true,
       },
       {
+        title: "Transfers",
+        href: "/dashboard/transfers",
+        icon: ArrowLeftRight,
+        permission: "inventory.view",
+      },
+      {
         title: "Stock movements",
         href: "/dashboard/inventory/movements",
         icon: ArrowLeftRight,

@@ -47,6 +47,7 @@ const listSelect = {
     take: 1,
     select: { key: true },
   },
+  stockLevels: { select: { branchId: true, quantity: true } },
 } satisfies Prisma.ProductSelect;
 
 type ListRow = Prisma.ProductGetPayload<{ select: typeof listSelect }>;
@@ -62,7 +63,11 @@ export const LOW_STOCK_WHERE: Where = {
   AND: [{ stock: { gt: 0 } }, { stock: { lte: prisma.product.fields.minStock } }],
 };
 
-function toListItem(row: ListRow, canSeeCost: boolean): ProductListItem {
+function toListItem(
+  row: ListRow,
+  canSeeCost: boolean,
+  branchId?: string,
+): ProductListItem {
   const stockValue = row.stock.mul(row.purchaseCost);
   const sellingValue = row.stock.mul(row.sellingPrice);
 
@@ -86,6 +91,11 @@ function toListItem(row: ListRow, canSeeCost: boolean): ProductListItem {
     primaryImageUrl: storage.getUrl(row.images[0]?.key),
     category: row.category,
     brand: row.brand,
+    branchStock: branchId
+      ? (
+          row.stockLevels.find((level) => level.branchId === branchId)?.quantity ?? D(0)
+        ).toString()
+      : null,
     stockStatus: stockStatusOf(row.stock, row.minStock),
     stockValue: canSeeCost ? money(stockValue).toString() : null,
     potentialProfit: canSeeCost ? money(sellingValue.sub(stockValue)).toString() : null,
@@ -176,7 +186,7 @@ export async function listProducts(
   ]);
 
   return {
-    rows: rows.map((row) => toListItem(row, canSeeCost)),
+    rows: rows.map((row) => toListItem(row, canSeeCost, query.branchId)),
     total,
     page: query.page,
     pageSize: query.pageSize,
@@ -186,7 +196,7 @@ export async function listProducts(
 }
 
 export async function searchProducts(
-  input: { q?: string; pageSize: number; includeInactive: boolean },
+  input: { q?: string; pageSize: number; includeInactive: boolean; branchId?: string },
   granted: Set<string>,
 ): Promise<ProductSearchResult[]> {
   const term = input.q?.trim();
@@ -224,6 +234,9 @@ export async function searchProducts(
       category: { select: { name: true } },
       brand: { select: { name: true } },
       images: { where: { isPrimary: true }, take: 1, select: { key: true } },
+      stockLevels: input.branchId
+        ? { where: { branchId: input.branchId }, select: { quantity: true } }
+        : false,
     },
     orderBy: term ? [{ name: "asc" }] : [{ updatedAt: "desc" }],
     take: input.pageSize,
@@ -236,6 +249,9 @@ export async function searchProducts(
     barcode: row.barcode,
     unit: row.unit,
     stock: row.stock.toString(),
+    branchStock: input.branchId
+      ? (row.stockLevels?.[0]?.quantity ?? D(0)).toString()
+      : null,
     sellingPrice: row.sellingPrice.toString(),
     purchaseCost: canSeeCost ? row.purchaseCost.toString() : null,
     primaryImageUrl: storage.getUrl(row.images[0]?.key),

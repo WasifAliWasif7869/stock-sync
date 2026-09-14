@@ -35,6 +35,7 @@ export async function listUsers(canManageAll: boolean) {
       lastLoginAt: true,
       createdAt: true,
       role: { select: { id: true, name: true, label: true } },
+      branch: { select: { id: true, name: true, code: true } },
       _count: { select: { sessions: true } },
     },
   });
@@ -85,6 +86,7 @@ export async function createUser(input: UserCreateInput, canManageAll: boolean) 
       phone: input.phone,
       passwordHash: await hashPassword(input.password),
       roleId: input.roleId,
+      branchId: input.branchId ?? null,
       isActive: input.isActive,
     },
     select: { id: true, name: true, email: true },
@@ -131,6 +133,7 @@ export async function updateUser(
       ...(input.email !== undefined ? { email: input.email } : {}),
       ...(input.phone !== undefined ? { phone: input.phone } : {}),
       ...(input.roleId !== undefined ? { roleId: input.roleId } : {}),
+      ...(input.branchId !== undefined ? { branchId: input.branchId } : {}),
       ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
       ...(input.password ? { passwordHash: await hashPassword(input.password) } : {}),
     },

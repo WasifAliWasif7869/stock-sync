@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { formatMoney, toDateInput, toNumber } from "@/lib/format";
 import { useSession } from "@/components/layout/session-context";
+import { useDefaultDocumentBranch } from "@/components/layout/branch-context";
+import { BranchSelect } from "@/components/shared/branch-select";
 import { PartyCombobox } from "@/components/shared/party-combobox";
 import {
   DocumentItemsEditor,
@@ -38,6 +40,8 @@ export function PurchaseFormView() {
   const { currencySymbol } = useSession();
 
   const [vendorId, setVendorId] = useState<string | null>(searchParams.get("vendorId"));
+  const defaultBranch = useDefaultDocumentBranch();
+  const [branchId, setBranchId] = useState<string | null>(null);
   const [date, setDate] = useState(toDateInput(new Date()));
   const [lines, setLines] = useState<DocumentLine[]>([]);
   const [discount, setDiscount] = useState("0");
@@ -59,6 +63,7 @@ export function PurchaseFormView() {
     mutationFn: () =>
       api.post<{ id: string; number: string }>("/api/purchases", {
         vendorId,
+        branchId: branchId ?? defaultBranch ?? null,
         date: new Date(date).toISOString(),
         status: "COMPLETED",
         items: lines.map((line) => ({
@@ -138,7 +143,7 @@ export function PurchaseFormView() {
         <div className="space-y-4 lg:col-span-2">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">Vendor & date</CardTitle>
+              <CardTitle className="text-base">Vendor, branch & date</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               <Field>
@@ -150,6 +155,12 @@ export function PurchaseFormView() {
                   allowClear={false}
                 />
               </Field>
+              <BranchSelect
+                id="purchase-branch"
+                value={branchId ?? defaultBranch ?? null}
+                onChange={setBranchId}
+                description="Received stock lands at this branch."
+              />
               <Field>
                 <FieldLabel htmlFor="purchase-date">Date</FieldLabel>
                 <Input

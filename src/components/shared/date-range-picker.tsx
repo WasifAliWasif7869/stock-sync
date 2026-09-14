@@ -108,7 +108,10 @@ export function DateRangePicker({
           <span className="truncate">{label}</span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align={align} className="flex w-auto flex-col p-0 sm:flex-row">
+      <PopoverContent
+        align={align}
+        className="flex w-[min(20rem,calc(100vw-2rem))] flex-col p-0 sm:w-auto sm:flex-row"
+      >
         <div className="flex shrink-0 flex-row gap-1 overflow-x-auto p-2 sm:flex-col sm:overflow-visible">
           {PRESETS.map((preset) => (
             <Button
@@ -123,8 +126,9 @@ export function DateRangePicker({
           ))}
         </div>
         <Separator orientation="vertical" className="hidden sm:block" />
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-col">
           <Calendar
+            className="w-full sm:w-fit"
             mode="range"
             defaultMonth={value.from}
             selected={draft}
@@ -134,12 +138,13 @@ export function DateRangePicker({
             autoFocus
           />
           <div className="flex items-center justify-between gap-2 border-t p-2">
-            <span className="px-1 text-xs text-muted-foreground">
+            <span className="min-w-0 truncate px-1 text-xs text-muted-foreground">
               {draft?.from ? formatDate(draft.from) : "Start"} –{" "}
               {draft?.to ? formatDate(draft.to) : "End"}
             </span>
             <Button
               size="sm"
+              className="shrink-0"
               disabled={!draft?.from || !draft?.to}
               onClick={() => {
                 if (!draft?.from || !draft?.to) return;

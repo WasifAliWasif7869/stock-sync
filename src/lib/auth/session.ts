@@ -13,6 +13,7 @@ export interface SessionUser {
   email: string;
   avatarKey: string | null;
   role: { id: string; name: string; label: string };
+  branch: { id: string; name: string; code: string } | null;
   permissions: PermissionKey[];
 }
 
@@ -77,6 +78,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       user: {
         include: {
           role: { include: { permissions: { include: { permission: true } } } },
+          branch: { select: { id: true, name: true, code: true } },
         },
       },
     },
@@ -99,6 +101,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
       name: session.user.role.name,
       label: session.user.role.label,
     },
+    branch: session.user.branch,
     permissions: session.user.role.permissions.map(
       (rp) => rp.permission.key as PermissionKey,
     ),
