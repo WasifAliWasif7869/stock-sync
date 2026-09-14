@@ -1,5 +1,6 @@
 import type { Branch } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { Tx } from "@/lib/prisma";
 import { ConflictError, NotFoundError } from "@/lib/http/errors";
 import { slugify } from "@/lib/slug";
 import type { BranchInput, BranchUpdateInput } from "@/modules/branches/schemas";
@@ -58,6 +59,22 @@ export async function ensureDefaultBranch(): Promise<Branch> {
       isDefault: true,
     },
   });
+}
+
+export async function defaultBranchId(
+  client: Tx | typeof prisma = prisma,
+): Promise<string> {
+  const existing = await client.branch.findFirst({
+    where: { isDefault: true },
+    select: { id: true },
+  });
+  if (existing) return existing.id;
+
+  const created = await client.branch.create({
+    data: { name: DEFAULT_BRANCH_NAME, code: DEFAULT_BRANCH_CODE, isDefault: true },
+    select: { id: true },
+  });
+  return created.id;
 }
 
 export async function listBranches(includeInactive = true): Promise<BranchDto[]> {

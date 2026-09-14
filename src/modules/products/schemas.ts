@@ -45,6 +45,7 @@ export const productImageInputSchema = z.object({
 });
 
 export const productSchema = z.object({
+  branchId: z.string().optional().nullable(),
   name: z.string().trim().min(2, "Enter a product name.").max(160),
   sku: z
     .string()

@@ -11,6 +11,8 @@ const LABELS: Record<StockMovementType, string> = {
   MANUAL_IN: "Manual in",
   MANUAL_OUT: "Manual out",
   OPENING: "Opening",
+  TRANSFER_IN: "Transfer in",
+  TRANSFER_OUT: "Transfer out",
 };
 
 const VARIANTS: Record<
@@ -26,6 +28,8 @@ const VARIANTS: Record<
   MANUAL_IN: "success",
   MANUAL_OUT: "warning",
   OPENING: "secondary",
+  TRANSFER_IN: "info",
+  TRANSFER_OUT: "warning",
 };
 
 export const MOVEMENT_TYPE_LABELS = LABELS;

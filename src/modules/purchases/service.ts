@@ -4,6 +4,7 @@ import { AppError, ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { nextNumber } from "@/lib/sequence";
 import { applyStockMovement } from "@/modules/inventory/service";
+import { defaultBranchId } from "@/modules/branches/service";
 import { getSettings } from "@/modules/settings/service";
 import type { PurchaseInput, PurchaseListQuery } from "@/modules/purchases/schemas";
 
@@ -86,10 +87,13 @@ export async function createPurchase(input: PurchaseInput, userId: string) {
   return prisma.$transaction(async (tx) => {
     const number = await nextNumber(tx, "purchase", settings.purchasePrefix);
 
+    const branchId = input.branchId ?? (await defaultBranchId(tx));
+
     const purchase = await tx.purchase.create({
       data: {
         number,
         vendorId: input.vendorId,
+        branchId,
         date,
         status: input.status,
         subtotal: totals.subtotal,
@@ -118,6 +122,7 @@ export async function createPurchase(input: PurchaseInput, userId: string) {
       for (const line of lines) {
         await applyStockMovement(tx, {
           productId: line.productId,
+          branchId: purchase.branchId,
           quantity: line.quantity,
           type: "PURCHASE",
           referenceType: "PURCHASE",
@@ -172,6 +177,7 @@ export async function cancelPurchase(id: string, userId: string) {
       for (const item of purchase.items) {
         await applyStockMovement(tx, {
           productId: item.productId,
+          branchId: purchase.branchId,
           quantity: item.quantity,
           direction: "out",
           type: "PURCHASE_RETURN",

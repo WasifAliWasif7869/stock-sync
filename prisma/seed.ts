@@ -56,9 +56,24 @@ async function seedUsers() {
   });
 
   const others = [
-    { name: "Bilal Ahmed", email: "manager@stocksync.app", role: "MANAGER", password: "Manager@12345" },
-    { name: "Sana Iqbal", email: "staff@stocksync.app", role: "STAFF", password: "Staff@12345" },
-    { name: "Kamran Yousaf", email: "shopkeeper@stocksync.app", role: "SHOPKEEPER", password: "Shopkeeper@12345" },
+    {
+      name: "Bilal Ahmed",
+      email: "manager@stocksync.app",
+      role: "MANAGER",
+      password: "Manager@12345",
+    },
+    {
+      name: "Sana Iqbal",
+      email: "staff@stocksync.app",
+      role: "STAFF",
+      password: "Staff@12345",
+    },
+    {
+      name: "Kamran Yousaf",
+      email: "shopkeeper@stocksync.app",
+      role: "SHOPKEEPER",
+      password: "Shopkeeper@12345",
+    },
   ];
 
   const created = [admin];
@@ -802,6 +817,12 @@ async function seedTransactions(
   let paymentNo = 0;
   let expenseNo = 0;
 
+  const headBranch = await prisma.branch.upsert({
+    where: { code: "HO" },
+    update: {},
+    create: { name: "Head Office", code: "HO", isDefault: true },
+  });
+
   const movements: Prisma.StockMovementCreateManyInput[] = [];
 
   // ---- Opening stock -------------------------------------------------------
@@ -811,6 +832,7 @@ async function seedTransactions(
     stock.set(product.id, quantity);
     movements.push({
       productId: product.id,
+      branchId: headBranch.id,
       quantity,
       balanceAfter: quantity,
       unitCost: product.purchaseCost,
@@ -869,6 +891,7 @@ async function seedTransactions(
       data: {
         number: `PUR-${pad(purchaseNo)}`,
         vendorId: vendor.id,
+        branchId: headBranch.id,
         date,
         status: "COMPLETED",
         subtotal,
@@ -901,6 +924,7 @@ async function seedTransactions(
       lastCost.set(item.productId, item.unitCost);
       movements.push({
         productId: item.productId,
+        branchId: headBranch.id,
         quantity: item.quantity,
         balanceAfter: balance,
         unitCost: item.unitCost,
@@ -996,6 +1020,7 @@ async function seedTransactions(
       data: {
         number: `SAL-${pad(saleNo)}`,
         customerId: customer?.id ?? null,
+        branchId: headBranch.id,
         date,
         status: "COMPLETED",
         subtotal,
@@ -1032,6 +1057,7 @@ async function seedTransactions(
       stock.set(item.productId, balance);
       movements.push({
         productId: item.productId,
+        branchId: headBranch.id,
         quantity: item.quantity.neg(),
         balanceAfter: balance,
         unitCost: item.unitCost,
@@ -1125,6 +1151,7 @@ async function seedTransactions(
     stock.set(product.id, balance);
     movements.push({
       productId: product.id,
+      branchId: headBranch.id,
       quantity,
       balanceAfter: balance,
       unitCost: lastCost.get(product.id) ?? product.purchaseCost,
@@ -1145,6 +1172,11 @@ async function seedTransactions(
     await prisma.product.update({
       where: { id: productId },
       data: { stock: quantity },
+    });
+    await prisma.stockLevel.upsert({
+      where: { productId_branchId: { productId, branchId: headBranch.id } },
+      update: { quantity },
+      create: { productId, branchId: headBranch.id, quantity },
     });
   }
 

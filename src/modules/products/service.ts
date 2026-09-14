@@ -1,5 +1,6 @@
 import { Prisma, type Product } from "@prisma/client";
 import { prisma, TX_OPTIONS } from "@/lib/prisma";
+import { defaultBranchId } from "@/modules/branches/service";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { uniqueSlug } from "@/lib/slug";
@@ -352,9 +353,21 @@ export async function createProduct(
     });
 
     if (opening.greaterThan(0)) {
+      const branchId = input.branchId ?? (await defaultBranchId(tx));
+
+      await tx.stockLevel.create({
+        data: {
+          productId: product.id,
+          branchId,
+          quantity: opening,
+          minStock: qty(input.minStock),
+        },
+      });
+
       await tx.stockMovement.create({
         data: {
           productId: product.id,
+          branchId,
           quantity: opening,
           balanceAfter: opening,
           unitCost: unitMoney(input.purchaseCost),

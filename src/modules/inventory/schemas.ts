@@ -22,6 +22,7 @@ export const ADJUSTMENT_TYPES = [
 
 export const stockAdjustmentSchema = z.object({
   productId: z.string().min(1, "Choose a product."),
+  branchId: z.string().optional().nullable(),
   type: z.enum(ADJUSTMENT_TYPES),
   quantity: quantityField,
   reason: z.string().trim().max(300).optional().nullable(),
@@ -40,6 +41,7 @@ export type StockAdjustmentFormValues = z.input<typeof stockAdjustmentSchema>;
 
 export const stockCountSchema = z.object({
   productId: z.string().min(1),
+  branchId: z.string().optional().nullable(),
   countedQuantity: z
     .union([z.string(), z.number()])
     .transform((value) => (typeof value === "number" ? String(value) : value.trim()))
@@ -54,6 +56,7 @@ export type StockCountInput = z.output<typeof stockCountSchema>;
 export const movementQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   productId: z.string().optional(),
+  branchId: z.string().optional(),
   type: z.string().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
@@ -63,6 +66,7 @@ export const movementQuerySchema = z.object({
 
 export const inventoryQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
+  branchId: z.string().optional(),
   categoryId: z.string().optional(),
   stock: z.enum(["all", "in_stock", "low_stock", "out_of_stock"]).default("all"),
   sort: z

@@ -32,6 +32,7 @@ export const purchaseItemSchema = z.object({
 
 export const purchaseSchema = z.object({
   vendorId: z.string().min(1, "Choose a vendor."),
+  branchId: z.string().optional().nullable(),
   date: z.string().min(1, "Choose a date."),
   status: z.nativeEnum(DocumentStatus).default(DocumentStatus.COMPLETED),
   items: z.array(purchaseItemSchema).min(1, "Add at least one line item."),

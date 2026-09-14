@@ -4,6 +4,7 @@ import type { Tx } from "@/lib/prisma";
 import { ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty } from "@/lib/money";
 import { getDescendantIds } from "@/modules/categories/service";
+import { defaultBranchId } from "@/modules/branches/service";
 import { LOW_STOCK_WHERE } from "@/modules/products/service";
 import type { StockAdjustmentInput, StockCountInput } from "@/modules/inventory/schemas";
 import { z } from "zod";
@@ -24,10 +25,12 @@ export const isInbound = (type: StockMovementType): boolean => INBOUND.includes(
 
 export interface ApplyMovementInput {
   productId: string;
+  /** Defaults to the head branch, so callers that predate branches still work. */
+  branchId?: string;
   /** Always positive — direction comes from `type` (or `signedQuantity`). */
   quantity: Prisma.Decimal;
   type: StockMovementType;
-  referenceType?: "PURCHASE" | "SALE" | "ADJUSTMENT" | "MANUAL" | "OPENING";
+  referenceType?: "PURCHASE" | "SALE" | "ADJUSTMENT" | "MANUAL" | "OPENING" | "TRANSFER";
   referenceId?: string | null;
   reason?: string | null;
   unitCost?: Prisma.Decimal | null;
@@ -39,35 +42,61 @@ export interface ApplyMovementInput {
 }
 
 /**
- * Single point through which stock ever changes. Updates the product balance and
- * writes the matching movement inside the caller's transaction.
+ * Single point through which stock ever changes. Moves the branch's balance,
+ * keeps the product's cached total in step, and writes the matching movement —
+ * all inside the caller's transaction.
+ *
+ * `balanceAfter` on the movement is the balance *at that branch*, not the total,
+ * so the ledger for a branch reconciles on its own.
  */
 export async function applyStockMovement(tx: Tx, input: ApplyMovementInput) {
   const product = await tx.product.findUnique({
     where: { id: input.productId },
-    select: { id: true, name: true, stock: true, purchaseCost: true },
+    select: { id: true, name: true, purchaseCost: true },
   });
   if (!product) throw new NotFoundError("Product not found.");
+
+  const branchId = input.branchId ?? (await defaultBranchId(tx));
+  const branch = await tx.branch.findUnique({
+    where: { id: branchId },
+    select: { id: true, name: true },
+  });
+  if (!branch) throw new NotFoundError("Branch not found.");
+
+  const level = await tx.stockLevel.findUnique({
+    where: { productId_branchId: { productId: product.id, branchId } },
+    select: { quantity: true },
+  });
+  const available = level?.quantity ?? qty(0);
 
   const direction = input.direction ?? (isInbound(input.type) ? "in" : "out");
   const magnitude = qty(input.quantity.abs());
   const signed = direction === "in" ? magnitude : magnitude.neg();
-  const balanceAfter = qty(product.stock.add(signed));
+  const balanceAfter = qty(available.add(signed));
 
   if (balanceAfter.isNegative() && !input.allowNegative) {
     throw new ConflictError(
-      `Not enough stock for ${product.name}. Available: ${product.stock.toString()}.`,
+      `Not enough stock for ${product.name} at ${branch.name}. Available: ${available.toString()}.`,
     );
   }
 
+  await tx.stockLevel.upsert({
+    where: { productId_branchId: { productId: product.id, branchId } },
+    create: { productId: product.id, branchId, quantity: balanceAfter },
+    update: { quantity: balanceAfter },
+  });
+
+  // Cached total across every branch — kept in step here so list and catalog
+  // queries never have to aggregate StockLevel.
   await tx.product.update({
     where: { id: product.id },
-    data: { stock: balanceAfter },
+    data: { stock: { increment: signed } },
   });
 
   return tx.stockMovement.create({
     data: {
       productId: product.id,
+      branchId,
       quantity: signed,
       balanceAfter,
       unitCost: input.unitCost ?? product.purchaseCost,
@@ -86,6 +115,7 @@ export async function adjustStock(input: StockAdjustmentInput, userId: string) {
     async (tx) =>
       applyStockMovement(tx, {
         productId: input.productId,
+        branchId: input.branchId ?? undefined,
         quantity: qty(input.quantity),
         type: input.type,
         referenceType: "ADJUSTMENT",
@@ -102,16 +132,24 @@ export async function recordStockCount(input: StockCountInput, userId: string) {
   return prisma.$transaction(async (tx) => {
     const product = await tx.product.findUnique({
       where: { id: input.productId },
-      select: { id: true, stock: true },
+      select: { id: true },
     });
     if (!product) throw new NotFoundError("Product not found.");
 
+    const branchId = input.branchId ?? (await defaultBranchId(tx));
+    const level = await tx.stockLevel.findUnique({
+      where: { productId_branchId: { productId: product.id, branchId } },
+      select: { quantity: true },
+    });
+    const onHand = level?.quantity ?? qty(0);
+
     const counted = qty(input.countedQuantity);
-    const difference = counted.sub(product.stock);
+    const difference = counted.sub(onHand);
     if (difference.isZero()) return null;
 
     return applyStockMovement(tx, {
       productId: product.id,
+      branchId,
       quantity: difference.abs(),
       direction: difference.isPositive() ? "in" : "out",
       type: StockMovementType.ADJUSTMENT,
@@ -123,9 +161,48 @@ export async function recordStockCount(input: StockCountInput, userId: string) {
   }, TX_OPTIONS);
 }
 
+export interface BranchStockRow {
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  isDefault: boolean;
+  quantity: string;
+}
+
+/**
+ * Where a product's stock actually sits. Every active branch is listed, so a
+ * branch holding none of it shows an explicit zero rather than going missing.
+ */
+export async function listProductStockByBranch(
+  productId: string,
+): Promise<BranchStockRow[]> {
+  const [branches, levels] = await Promise.all([
+    prisma.branch.findMany({
+      where: { isActive: true },
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+      select: { id: true, name: true, code: true, isDefault: true },
+    }),
+    prisma.stockLevel.findMany({
+      where: { productId },
+      select: { branchId: true, quantity: true },
+    }),
+  ]);
+
+  const byBranch = new Map(levels.map((level) => [level.branchId, level.quantity]));
+
+  return branches.map((branch) => ({
+    branchId: branch.id,
+    branchName: branch.name,
+    branchCode: branch.code,
+    isDefault: branch.isDefault,
+    quantity: (byBranch.get(branch.id) ?? qty(0)).toString(),
+  }));
+}
+
 export async function listMovements(query: z.infer<typeof movementQuerySchema>) {
   const where: Prisma.StockMovementWhereInput = {
     ...(query.productId ? { productId: query.productId } : {}),
+    ...(query.branchId ? { branchId: query.branchId } : {}),
     ...(query.type && query.type !== "all"
       ? { type: query.type as StockMovementType }
       : {}),

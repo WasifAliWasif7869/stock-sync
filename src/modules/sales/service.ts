@@ -4,6 +4,7 @@ import { AppError, ConflictError, NotFoundError } from "@/lib/http/errors";
 import { D, money, qty, unitMoney } from "@/lib/money";
 import { nextNumber } from "@/lib/sequence";
 import { applyStockMovement } from "@/modules/inventory/service";
+import { defaultBranchId } from "@/modules/branches/service";
 import { getSettings } from "@/modules/settings/service";
 import type { SaleInput, SaleListQuery } from "@/modules/sales/schemas";
 
@@ -126,10 +127,13 @@ export async function createSale(input: SaleInput, userId: string) {
   return prisma.$transaction(async (tx) => {
     const number = await nextNumber(tx, "sale", settings.salePrefix);
 
+    const branchId = input.branchId ?? (await defaultBranchId(tx));
+
     const sale = await tx.sale.create({
       data: {
         number,
         customerId: input.customerId,
+        branchId,
         date,
         status: input.status,
         subtotal,
@@ -163,6 +167,7 @@ export async function createSale(input: SaleInput, userId: string) {
     for (const line of lines) {
       await applyStockMovement(tx, {
         productId: line.productId,
+        branchId: sale.branchId,
         quantity: line.quantity,
         type: "SALE",
         referenceType: "SALE",
@@ -240,6 +245,7 @@ export async function cancelSale(id: string, userId: string) {
       for (const item of sale.items) {
         await applyStockMovement(tx, {
           productId: item.productId,
+          branchId: sale.branchId,
           quantity: item.quantity,
           direction: "in",
           type: "SALES_RETURN",

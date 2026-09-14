@@ -21,6 +21,14 @@ import {
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+interface BranchStockRow {
+  branchId: string;
+  branchName: string;
+  branchCode: string;
+  isDefault: boolean;
+  quantity: string;
+}
+
 interface MovementRow {
   id: string;
   quantity: string;
@@ -42,6 +50,15 @@ export function ProductStockPanel({ productId }: { productId: string }) {
       api.get<{ rows: MovementRow[] }>(`/api/products/${productId}/movements`),
     enabled: can("inventory.view"),
   });
+
+  const branchStock = useQuery({
+    queryKey: ["product-branch-stock", productId],
+    queryFn: () =>
+      api.get<{ rows: BranchStockRow[] }>(`/api/products/${productId}/stock`),
+    enabled: can("inventory.view"),
+  });
+
+  const branches = branchStock.data?.rows ?? [];
 
   if (!can("inventory.view")) return null;
 
@@ -66,6 +83,35 @@ export function ProductStockPanel({ productId }: { productId: string }) {
           </Button>
         ) : null}
       </CardHeader>
+
+      {branches.length > 0 ? (
+        <div className="border-y bg-muted/20 px-4 py-3">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
+            Stock by branch
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {branches.map((branch) => {
+              const empty = toNumber(branch.quantity) <= 0;
+              return (
+                <div
+                  key={branch.branchId}
+                  className={cn(
+                    "flex min-w-28 flex-col rounded-md border px-3 py-2",
+                    empty && "opacity-60",
+                  )}
+                >
+                  <span className="truncate text-xs text-muted-foreground">
+                    {branch.branchName}
+                  </span>
+                  <span className="text-lg font-semibold tabular-nums">
+                    {formatQuantity(branch.quantity)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <CardContent className="px-0">
         {movements.isLoading ? (

@@ -70,6 +70,7 @@ model User {
   expenses     Expense[]
   savedFilters SavedFilter[]
   products     Product[]
+  transfers    StockTransfer[]
 
   @@index([roleId])
 }
@@ -143,6 +144,13 @@ model Branch {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  stockLevels  StockLevel[]
+  movements    StockMovement[]
+  sales        Sale[]
+  purchases    Purchase[]
+  transfersOut StockTransfer[] @relation("TransferFrom")
+  transfersIn  StockTransfer[] @relation("TransferTo")
+
   @@index([isActive])
 }
 
@@ -188,6 +196,8 @@ model Product {
   movements     StockMovement[]
   saleItems     SaleItem[]
   purchaseItems PurchaseItem[]
+  stockLevels   StockLevel[]
+  transferItems StockTransferItem[]
 
   @@index([categoryId])
   @@index([brandId])
@@ -230,6 +240,8 @@ enum StockMovementType {
   MANUAL_IN
   MANUAL_OUT
   OPENING
+  TRANSFER_IN
+  TRANSFER_OUT
 }
 
 enum StockReferenceType {
@@ -238,11 +250,13 @@ enum StockReferenceType {
   ADJUSTMENT
   MANUAL
   OPENING
+  TRANSFER
 }
 
 model StockMovement {
   id            String              @id @default(cuid())
   productId     String
+  branchId      String
   // Signed: positive increases stock, negative decreases it.
   quantity      Decimal             @db.Decimal(18, 3)
   balanceAfter  Decimal             @db.Decimal(18, 3)
@@ -255,12 +269,66 @@ model StockMovement {
   createdAt     DateTime            @default(now())
 
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id])
   user    User?   @relation(fields: [userId], references: [id])
 
   @@index([productId, createdAt])
+  @@index([branchId, createdAt])
+  @@index([productId, branchId, createdAt])
   @@index([type])
   @@index([referenceType, referenceId])
   @@index([createdAt])
+}
+
+/// Per-branch balance for a product. The row only exists once a branch has ever
+/// held the product, so "no row" means the branch has never stocked it.
+model StockLevel {
+  id        String   @id @default(cuid())
+  productId String
+  branchId  String
+  quantity  Decimal  @default(0) @db.Decimal(18, 3)
+  minStock  Decimal  @default(0) @db.Decimal(18, 3)
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, branchId])
+  @@index([branchId, quantity])
+  @@index([productId])
+}
+
+model StockTransfer {
+  id           String   @id @default(cuid())
+  number       String   @unique
+  fromBranchId String
+  toBranchId   String
+  date         DateTime @default(now())
+  notes        String?
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  fromBranch Branch              @relation("TransferFrom", fields: [fromBranchId], references: [id])
+  toBranch   Branch              @relation("TransferTo", fields: [toBranchId], references: [id])
+  createdBy  User?               @relation(fields: [createdById], references: [id])
+  items      StockTransferItem[]
+
+  @@index([fromBranchId])
+  @@index([toBranchId])
+  @@index([date])
+}
+
+model StockTransferItem {
+  id         String  @id @default(cuid())
+  transferId String
+  productId  String
+  quantity   Decimal @db.Decimal(18, 3)
+
+  transfer StockTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
+  product  Product       @relation(fields: [productId], references: [id])
+
+  @@index([transferId])
+  @@index([productId])
 }
 
 // ---------------------------------------------------------------------------
@@ -328,6 +396,7 @@ model Purchase {
   id            String         @id @default(cuid())
   number        String         @unique
   vendorId      String
+  branchId      String
   date          DateTime
   status        DocumentStatus @default(COMPLETED)
   subtotal      Decimal        @db.Decimal(18, 2)
@@ -343,11 +412,13 @@ model Purchase {
   updatedAt     DateTime       @updatedAt
 
   vendor    Vendor         @relation(fields: [vendorId], references: [id])
+  branch    Branch         @relation(fields: [branchId], references: [id])
   createdBy User?          @relation(fields: [createdById], references: [id])
   items     PurchaseItem[]
   payments  Payment[]
 
   @@index([vendorId])
+  @@index([branchId])
   @@index([date])
   @@index([status])
 }
@@ -373,6 +444,7 @@ model Sale {
   id            String         @id @default(cuid())
   number        String         @unique
   customerId    String?
+  branchId      String
   date          DateTime
   status        DocumentStatus @default(COMPLETED)
   subtotal      Decimal        @db.Decimal(18, 2)
@@ -391,12 +463,14 @@ model Sale {
   updatedAt     DateTime       @updatedAt
 
   customer  Customer?  @relation(fields: [customerId], references: [id])
+  branch    Branch     @relation(fields: [branchId], references: [id])
   createdBy User?      @relation(fields: [createdById], references: [id])
   items     SaleItem[]
   invoice   Invoice?
   payments  Payment[]
 
   @@index([customerId])
+  @@index([branchId])
   @@index([date])
   @@index([status])
 }

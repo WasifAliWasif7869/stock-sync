@@ -19,6 +19,7 @@ export const PERMISSIONS = {
 
   "branch.view": { group: "Branches", label: "View branches" },
   "branch.manage": { group: "Branches", label: "Manage branches" },
+  "inventory.transfer": { group: "Branches", label: "Transfer stock between branches" },
 
   "catalog.price": {
     group: "Storefront",
@@ -120,6 +121,7 @@ const MANAGER_PERMISSIONS: PermissionKey[] = [
   "brand.manage",
   "branch.view",
   "branch.manage",
+  "inventory.transfer",
   "catalog.price",
   "inventory.view",
   "inventory.adjust",
