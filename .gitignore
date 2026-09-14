@@ -49,3 +49,6 @@ next-env.d.ts
 # uploads (local storage driver)
 /.uploads
 tsconfig.tsbuildinfo
+
+# database dumps (contain real business data and password hashes)
+/backups
