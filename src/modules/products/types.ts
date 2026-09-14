@@ -77,7 +77,7 @@ export interface PublicProduct {
   sellingPrice: string | null;
   unit: ProductUnit;
   inStock: boolean;
-  images: { url: string; alt: string | null }[];
+  images: { key: string; url: string; alt: string | null }[];
   category: { id: string; name: string; slug: string } | null;
   brand: { id: string; name: string } | null;
 }

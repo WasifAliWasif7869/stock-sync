@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { ArrowRight, PackageSearch } from "lucide-react";
 import { sessionCan } from "@/lib/auth/session";
+import { getSiteBranding, sharePreview } from "@/lib/metadata";
 import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories, listPublicProducts } from "@/modules/public/service";
 import { PublicProductCard } from "@/modules/public/components/product-card";
@@ -8,10 +10,16 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
-export const metadata = {
-  title: "Catalog",
-  description: "Browse our product catalog.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getSiteBranding();
+  const description = `Browse the ${branding.siteName} catalog — genuine stock and live availability.`;
+
+  return {
+    title: { absolute: branding.siteName },
+    description,
+    ...sharePreview(branding, { title: branding.siteName, description, url: "/" }),
+  };
+}
 
 export default async function PublicHomePage() {
   const showPrices = await sessionCan("catalog.price");

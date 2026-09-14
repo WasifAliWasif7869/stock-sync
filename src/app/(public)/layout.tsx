@@ -1,11 +1,24 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { Boxes } from "lucide-react";
 import { getSessionUser } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/permissions";
+import { getSiteBranding, sharePreview } from "@/lib/metadata";
 import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories } from "@/modules/public/service";
 import { PublicNav } from "@/modules/public/components/public-nav";
 import { Button } from "@/components/ui/button";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getSiteBranding();
+  const description = `Browse the ${branding.siteName} catalog — genuine stock and live availability.`;
+
+  return {
+    title: { default: branding.siteName, template: `%s · ${branding.siteName}` },
+    description,
+    ...sharePreview(branding, { title: branding.siteName, description }),
+  };
+}
 
 export default async function PublicLayout({ children }: LayoutProps<"/">) {
   const [settings, categories, user] = await Promise.all([

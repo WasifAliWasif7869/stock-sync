@@ -35,6 +35,11 @@ export const ALLOWED_ATTACHMENT_TYPES = [
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
+export function getPreviewUrl(key: string | null | undefined): string | null {
+  if (!key || /^https?:\/\//i.test(key)) return null;
+  return `/api/og/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
+
 export function buildStorageKey(folder: string, mimeType: string, name?: string): string {
   const ext = EXTENSIONS[mimeType] ?? "bin";
   const stamp = new Date().toISOString().slice(0, 10);

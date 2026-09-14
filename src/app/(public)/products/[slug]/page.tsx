@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { sessionCan } from "@/lib/auth/session";
+import { getSiteBranding, sharePreview } from "@/lib/metadata";
 import { getSettings } from "@/modules/settings/service";
 import { getCategoryPath } from "@/modules/categories/service";
 import { getPublicProduct, getRelatedProducts } from "@/modules/public/service";
@@ -17,18 +18,24 @@ export async function generateMetadata({
   params,
 }: PageProps<"/products/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getPublicProduct(slug);
+  const [product, branding] = await Promise.all([
+    getPublicProduct(slug),
+    getSiteBranding(),
+  ]);
   if (!product) return { title: "Product not found" };
+
+  const description =
+    product.description?.slice(0, 160) ?? `${product.name} — in our catalog.`;
 
   return {
     title: product.name,
-    description:
-      product.description?.slice(0, 160) ?? `${product.name} — in our catalog.`,
-    openGraph: {
+    description,
+    ...sharePreview(branding, {
       title: product.name,
-      description: product.description?.slice(0, 160) ?? undefined,
-      images: product.images[0] ? [{ url: product.images[0].url }] : undefined,
-    },
+      description,
+      url: `/products/${product.slug}`,
+      images: product.images.slice(0, 1),
+    }),
   };
 }
 

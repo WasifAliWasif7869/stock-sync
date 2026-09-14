@@ -46,6 +46,7 @@ const toPublicProduct = (row: PublicRow, showPrices: boolean): PublicProduct => 
   unit: row.unit,
   inStock: row.stock.greaterThan(0),
   images: row.images.map((image) => ({
+    key: image.key,
     url: storage.getUrl(image.key) as string,
     alt: image.alt,
   })),
