@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Camera, Loader2, SwitchCamera } from "lucide-react";
+import { Camera, Flashlight, FlashlightOff, Loader2, SwitchCamera } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +15,22 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 type Facing = "environment" | "user";
+
+interface TorchCapabilities extends MediaTrackCapabilities {
+  torch?: boolean;
+}
+
+interface TorchConstraintSet extends MediaTrackConstraintSet {
+  torch?: boolean;
+}
+
+interface TorchSettings extends MediaTrackSettings {
+  torch?: boolean;
+}
+
+interface TorchConstraints extends MediaTrackConstraints {
+  advanced?: TorchConstraintSet[];
+}
 
 interface CameraCaptureDialogProps {
   open: boolean;
@@ -47,6 +63,8 @@ export function CameraCaptureDialog({
   const [facing, setFacing] = useState<Facing>("environment");
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [mirrored, setMirrored] = useState(false);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
   const [starting, setStarting] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -96,12 +114,20 @@ export function CameraCaptureDialog({
           await videoRef.current.play().catch(() => undefined);
         }
 
+        const track = stream.getVideoTracks()[0];
+
         // "environment" is only a preference: a laptop with one front-facing
         // camera satisfies it with that camera, and laptops commonly report no
         // facingMode at all. Anything that is not explicitly the rear camera is
         // previewed mirrored, the way every video-call app previews you.
-        const settings = stream.getVideoTracks()[0]?.getSettings();
+        const settings = track?.getSettings();
         if (!cancelled) setMirrored(settings?.facingMode !== "environment");
+
+        const capabilities = track?.getCapabilities?.() as TorchCapabilities | undefined;
+        if (!cancelled) {
+          setTorchSupported(Boolean(capabilities?.torch));
+          setTorchOn(false);
+        }
 
         const devices = await navigator.mediaDevices.enumerateDevices();
         if (!cancelled) {
@@ -123,6 +149,21 @@ export function CameraCaptureDialog({
       stop();
     };
   }, [open, facing, stop]);
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks()[0];
+    if (!track) return;
+
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({ advanced: [{ torch: next }] } as TorchConstraints);
+      const applied = (track.getSettings() as TorchSettings).torch;
+      setTorchOn(applied ?? next);
+    } catch {
+      setTorchSupported(false);
+      setTorchOn(false);
+    }
+  };
 
   const capture = () => {
     const video = videoRef.current;
@@ -183,16 +224,40 @@ export function CameraCaptureDialog({
         )}
 
         <DialogFooter className="sm:justify-between">
-          {hasMultipleCameras && !error ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setFacing(facing === "environment" ? "user" : "environment")}
-            >
-              <SwitchCamera className="size-4" />
-              Switch camera
-            </Button>
+          {!error && (hasMultipleCameras || torchSupported) ? (
+            <div className="flex gap-2">
+              {hasMultipleCameras ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setFacing(facing === "environment" ? "user" : "environment")
+                  }
+                >
+                  <SwitchCamera className="size-4" />
+                  Switch camera
+                </Button>
+              ) : null}
+
+              {torchSupported ? (
+                <Button
+                  type="button"
+                  variant={torchOn ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={torchOn}
+                  disabled={starting}
+                  onClick={() => void toggleTorch()}
+                >
+                  {torchOn ? (
+                    <Flashlight className="size-4" />
+                  ) : (
+                    <FlashlightOff className="size-4" />
+                  )}
+                  Flash
+                </Button>
+              ) : null}
+            </div>
           ) : (
             <span />
           )}
