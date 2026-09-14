@@ -268,7 +268,7 @@ export function PaymentsView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Payments"
         description="Money in from customers and money out to vendors."
@@ -304,6 +304,7 @@ export function PaymentsView() {
       </div>
 
       <DataTable
+        fillHeight
         columns={columns}
         data={query.data?.rows ?? []}
         getRowId={(row) => row.id}

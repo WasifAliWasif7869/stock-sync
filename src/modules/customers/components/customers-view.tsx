@@ -224,7 +224,7 @@ export function CustomersView() {
   const sorting: SortingState = [{ id: state.sort, desc: state.direction === "desc" }];
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Customers"
         description="Who you sell to, what they have bought and what they still owe."
@@ -239,6 +239,7 @@ export function CustomersView() {
       />
 
       <DataTable
+        fillHeight
         columns={columns}
         data={query.data?.rows ?? []}
         getRowId={(row) => row.id}

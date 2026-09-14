@@ -206,13 +206,14 @@ export function MovementsView() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Stock movements"
         description="An immutable trail of every quantity change, with who made it and why."
       />
 
       <DataTable
+        fillHeight
         columns={columns}
         data={query.data?.rows ?? []}
         getRowId={(row) => row.id}

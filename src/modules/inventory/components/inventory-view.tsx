@@ -197,7 +197,7 @@ export function InventoryView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <PageHeader
         title="Inventory"
         description="Quantities on hand with what they cost you and what they could earn."
@@ -249,6 +249,7 @@ export function InventoryView() {
       </div>
 
       <DataTable
+        fillHeight
         columns={columns}
         data={query.data?.rows ?? []}
         getRowId={(row) => row.id}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Download, Share, SquarePlus, X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useStandalone } from "@/hooks/use-standalone";
@@ -13,30 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useBranding } from "@/components/layout/session-context";
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
-
-const DISMISSED_KEY = "stocksync:install-dismissed";
-
-const readDismissed = () => {
-  if (typeof window === "undefined") return true;
-  try {
-    return window.localStorage.getItem(DISMISSED_KEY) === "1";
-  } catch {
-    // Private browsing can make storage throw; treat that as "not dismissed".
-    return false;
-  }
-};
-
-const detectIos = () => {
-  if (typeof window === "undefined") return false;
-  const ua = window.navigator.userAgent;
-  // Every iOS browser is Safari underneath, but only Safari can install.
-  return /iphone|ipad|ipod/i.test(ua) && !/crios|fxios/i.test(ua);
-};
+import { useInstallPrompt } from "@/components/pwa/install-prompt-provider";
 
 /**
  * Chromium fires `beforeinstallprompt` and we can install directly. iOS has no
@@ -46,41 +23,8 @@ export function InstallPrompt({ className }: { className?: string }) {
   const { name: brandName } = useBranding();
   const standalone = useStandalone();
   const isMobile = useIsMobile();
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [dismissed, setDismissed] = useState(readDismissed);
+  const { deferred, isIos, dismissed, dismiss, install } = useInstallPrompt();
   const [iosHelpOpen, setIosHelpOpen] = useState(false);
-  const isIos = detectIos();
-
-  useEffect(() => {
-    const onPrompt = (event: Event) => {
-      event.preventDefault();
-      setDeferred(event as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => setDeferred(null);
-
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
-  }, []);
-
-  const dismiss = () => {
-    setDismissed(true);
-    try {
-      window.localStorage.setItem(DISMISSED_KEY, "1");
-    } catch {
-      // Nothing to do — the prompt simply reappears next session.
-    }
-  };
-
-  const install = async () => {
-    if (!deferred) return;
-    await deferred.prompt();
-    await deferred.userChoice;
-    setDeferred(null);
-  };
 
   const canOffer = Boolean(deferred) || (isIos && isMobile);
   if (standalone || dismissed || !canOffer) return null;
@@ -95,7 +39,7 @@ export function InstallPrompt({ className }: { className?: string }) {
       >
         <Download className="size-4 shrink-0 text-muted-foreground" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-xs font-medium">Install {brandName}</p>
+          <p className="line-clamp-2 text-xs font-medium">Install {brandName}</p>
           <p className="truncate text-[11px] text-muted-foreground">
             Full screen, works faster
           </p>
