@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { ThumbnailButton } from "@/components/shared/thumbnail-button";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   Archive,
@@ -9,7 +9,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  ImageIcon,
   MoreHorizontal,
   Pencil,
   Trash2,
@@ -88,22 +87,10 @@ export function buildProductColumns(
       cell: ({ row }) => {
         const url = row.original.primaryImageUrl;
         return (
-          <div className="relative size-9 overflow-hidden rounded border bg-muted/40">
-            {url ? (
-              <Image
-                src={url}
-                alt=""
-                fill
-                sizes="36px"
-                className="object-cover"
-                unoptimized
-              />
-            ) : (
-              <div className="flex size-full items-center justify-center">
-                <ImageIcon className="size-4 text-muted-foreground" />
-              </div>
-            )}
-          </div>
+          <ThumbnailButton
+            images={url ? [{ url, alt: row.original.name }] : []}
+            label={row.original.name}
+          />
         );
       },
     },
