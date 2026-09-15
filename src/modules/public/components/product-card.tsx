@@ -34,7 +34,7 @@ export function PublicProductCard({
             </div>
           )}
           {!product.inStock ? (
-            <Badge variant="secondary" className="absolute left-2 top-2">
+            <Badge variant="destructive" className="absolute left-2 top-2">
               Out of stock
             </Badge>
           ) : null}
