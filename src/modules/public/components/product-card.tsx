@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ImageIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
 import type { PublicProduct } from "@/modules/products/types";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +17,8 @@ export function PublicProductCard({
   const image = product.images[0];
 
   return (
-    <Card className="group overflow-hidden py-0 transition-colors hover:border-primary/40">
-      <Link href={`/products/${product.slug}`} className="block">
+    <Card className="group h-full overflow-hidden py-0 transition-all hover:border-primary/40 hover:shadow-md">
+      <Link href={`/products/${product.slug}`} className="flex h-full flex-col">
         <div className="relative aspect-square overflow-hidden bg-muted/40">
           {image ? (
             <Image
@@ -25,7 +26,10 @@ export function PublicProductCard({
               alt={image.alt ?? product.name}
               fill
               sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 250px"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+              className={cn(
+                "object-cover transition-transform duration-300 group-hover:scale-105",
+                !product.inStock && "opacity-60",
+              )}
               unoptimized
             />
           ) : (
@@ -40,16 +44,16 @@ export function PublicProductCard({
           ) : null}
         </div>
 
-        <CardContent className="space-y-1 p-3">
+        <CardContent className="flex flex-1 flex-col gap-1 p-3">
           {product.category ? (
             <p className="truncate text-xs text-muted-foreground">
               {product.category.name}
             </p>
           ) : null}
-          <h3 className="line-clamp-2 text-sm font-medium leading-snug">
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug group-hover:text-primary">
             {product.name}
           </h3>
-          <div className="flex items-baseline justify-between gap-2 pt-1">
+          <div className="mt-auto flex items-baseline justify-between gap-2 pt-2">
             {product.sellingPrice === null ? (
               <span className="text-xs text-muted-foreground">Sign in for price</span>
             ) : (

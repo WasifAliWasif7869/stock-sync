@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Filter, PackageSearch, Search, X } from "lucide-react";
+import { ChevronRight, Filter, PackageSearch, Search, X } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { formatNumber } from "@/lib/format";
@@ -15,6 +16,7 @@ import { PublicProductCard } from "@/modules/public/components/product-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { DataTablePagination } from "@/components/shared/data-table-pagination";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +63,7 @@ const DEFAULTS = {
   maxPrice: "",
   sort: "newest",
   page: 1,
-  pageSize: 24,
+  pageSize: 20,
 };
 
 interface PublicCatalogProps {
@@ -110,12 +112,69 @@ export function PublicCatalog({
     placeholderData: (previous) => previous,
   });
 
-  const hasFilters =
-    Boolean(state.q) ||
-    Boolean(state.category) ||
-    Boolean(state.brand) ||
-    state.availability !== "all" ||
-    (showPrices && (Boolean(state.minPrice) || Boolean(state.maxPrice)));
+  const path = useMemo(
+    () => findCategoryPath(categories, state.category),
+    [categories, state.category],
+  );
+  const activeCategory = path.at(-1) ?? null;
+
+  const clearAll = () => {
+    setTerm("");
+    setMinPrice("");
+    setMaxPrice("");
+    reset();
+    setFiltersOpen(false);
+  };
+
+  const chips: { key: string; label: string; onRemove: () => void }[] = [];
+  if (state.q) {
+    chips.push({
+      key: "q",
+      label: `“${state.q}”`,
+      onRemove: () => {
+        setTerm("");
+        setState({ q: "" });
+      },
+    });
+  }
+  if (activeCategory) {
+    chips.push({
+      key: "category",
+      label: activeCategory.name,
+      onRemove: () => setState({ category: "" }),
+    });
+  }
+  if (state.brand) {
+    chips.push({
+      key: "brand",
+      label: brands.find((brand) => brand.slug === state.brand)?.name ?? state.brand,
+      onRemove: () => setState({ brand: "" }),
+    });
+  }
+  if (state.availability !== "all") {
+    chips.push({
+      key: "availability",
+      label: "In stock only",
+      onRemove: () => setState({ availability: "all" }),
+    });
+  }
+  if (showPrices && (state.minPrice || state.maxPrice)) {
+    chips.push({
+      key: "price",
+      label: `${currencySymbol} ${formatNumber(state.minPrice || 0)} – ${
+        state.maxPrice ? formatNumber(state.maxPrice) : "max"
+      }`,
+      onRemove: () => {
+        setMinPrice("");
+        setMaxPrice("");
+        setState({ minPrice: "", maxPrice: "" });
+      },
+    });
+  }
+
+  const hasFilters = chips.length > 0;
+  const total = query.data?.total ?? 0;
+  const heading = activeCategory?.name ?? (state.q ? "Search results" : "All products");
 
   // A stale price sort in the URL would leave the trigger blank once the price
   // options are gone, so fall back to the default the server will actually use.
@@ -240,18 +299,7 @@ export function PublicCatalog({
       ) : null}
 
       {hasFilters ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="w-full"
-          onClick={() => {
-            setTerm("");
-            setMinPrice("");
-            setMaxPrice("");
-            reset();
-            setFiltersOpen(false);
-          }}
-        >
+        <Button variant="ghost" size="sm" className="w-full" onClick={clearAll}>
           <X className="size-3.5" />
           Clear all filters
         </Button>
@@ -260,117 +308,235 @@ export function PublicCatalog({
   );
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
-      <aside className="hidden w-56 shrink-0 lg:block">
-        <div className="sticky top-20">
-          <ScrollArea className="h-[calc(100svh-6rem)] pr-3">{filters}</ScrollArea>
-        </div>
-      </aside>
+    <div className="space-y-5">
+      <header className="space-y-2">
+        <nav
+          aria-label="Breadcrumb"
+          className="flex flex-wrap items-center gap-1 text-sm"
+        >
+          <Link href="/" className="text-muted-foreground hover:text-foreground">
+            Home
+          </Link>
+          <ChevronRight className="size-3.5 text-muted-foreground" />
+          {path.length === 0 ? (
+            <span className="font-medium">Products</span>
+          ) : (
+            <Link
+              href="/products"
+              className="text-muted-foreground hover:text-foreground"
+            >
+              Products
+            </Link>
+          )}
+          {path.map((node, index) => (
+            <span key={node.id} className="flex items-center gap-1">
+              <ChevronRight className="size-3.5 text-muted-foreground" />
+              {index === path.length - 1 ? (
+                <span className="truncate font-medium">{node.name}</span>
+              ) : (
+                <Link
+                  href={`/products?category=${node.slug}`}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  {node.name}
+                </Link>
+              )}
+            </span>
+          ))}
+        </nav>
 
-      <div className="min-w-0 flex-1 space-y-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[180px] flex-1">
-            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="h-9 pl-8"
-              placeholder="Search the catalog…"
-              value={term}
-              onChange={(event) => setTerm(event.target.value)}
-              aria-label="Search the catalog"
-            />
-          </div>
-
-          {isMobile ? (
-            <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
-              <SheetTrigger asChild>
-                <Button variant="outline" size="sm" className="h-9">
-                  <Filter className="size-4" />
-                  Filters
-                </Button>
-              </SheetTrigger>
-              <SheetContent side="bottom" className="h-[85svh] p-0">
-                <SheetHeader className="border-b">
-                  <SheetTitle>Filters</SheetTitle>
-                </SheetHeader>
-                <ScrollArea className="h-[calc(85svh-4rem)]">
-                  <div className="p-4">{filters}</div>
-                </ScrollArea>
-              </SheetContent>
-            </Sheet>
-          ) : null}
-
-          <Select value={sort} onValueChange={(value) => setState({ sort: value })}>
-            <SelectTrigger size="sm" className="h-9 w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="newest">Newest first</SelectItem>
-              {showPrices ? (
-                <>
-                  <SelectItem value="price_asc">Price: low to high</SelectItem>
-                  <SelectItem value="price_desc">Price: high to low</SelectItem>
-                </>
-              ) : null}
-              <SelectItem value="name">Name A–Z</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">{heading}</h1>
+          {query.isLoading ? null : (
+            <p className="text-sm text-muted-foreground">
+              {formatNumber(total)} product{total === 1 ? "" : "s"}
+            </p>
+          )}
         </div>
 
-        {query.error ? (
-          <ErrorState error={query.error} onRetry={() => query.refetch()} />
-        ) : query.isLoading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <Skeleton key={index} className="aspect-[3/4] w-full" />
+        {activeCategory && activeCategory.children.length > 0 ? (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {activeCategory.children.map((child) => (
+              <Button
+                key={child.id}
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+                asChild
+              >
+                <Link href={`/products?category=${child.slug}`}>
+                  {child.name}
+                  <span className="text-xs text-muted-foreground">
+                    {child.productCount}
+                  </span>
+                </Link>
+              </Button>
             ))}
           </div>
-        ) : query.data?.rows.length === 0 ? (
-          <EmptyState
-            icon={PackageSearch}
-            title="No products found"
-            description="Try a different search term or clear the filters."
-            className="rounded-lg border"
-            action={
-              hasFilters ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    setTerm("");
-                    setMinPrice("");
-                    setMaxPrice("");
-                    reset();
-                  }}
-                >
-                  Clear filters
-                </Button>
-              ) : null
-            }
-          />
-        ) : (
-          <>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {query.data?.rows.map((product) => (
-                <PublicProductCard
-                  key={product.id}
-                  product={product}
-                  currencySymbol={currencySymbol}
-                />
-              ))}
+        ) : null}
+      </header>
+
+      <div className="flex flex-col gap-4 lg:flex-row lg:gap-6">
+        <aside className="hidden w-56 shrink-0 lg:block">
+          <div className="sticky top-20">
+            <ScrollArea className="h-[calc(100svh-6rem)] pr-3">{filters}</ScrollArea>
+          </div>
+        </aside>
+
+        <div className="min-w-0 flex-1 space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[180px] flex-1">
+              <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-9 pl-8"
+                placeholder="Search the catalog…"
+                value={term}
+                onChange={(event) => setTerm(event.target.value)}
+                aria-label="Search the catalog"
+              />
             </div>
 
-            <DataTablePagination
-              page={state.page}
-              pageSize={state.pageSize}
-              pageCount={query.data?.pageCount ?? 1}
-              total={query.data?.total ?? 0}
-              onPageChange={(page) => setState({ page }, { resetPage: false })}
+            {isMobile ? (
+              <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+                <SheetTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-9">
+                    <Filter className="size-4" />
+                    Filters
+                    {hasFilters ? (
+                      <Badge variant="secondary" className="px-1.5">
+                        {chips.length}
+                      </Badge>
+                    ) : null}
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="h-[85svh] p-0">
+                  <SheetHeader className="border-b">
+                    <SheetTitle>Filters</SheetTitle>
+                  </SheetHeader>
+                  <ScrollArea className="h-[calc(85svh-4rem)]">
+                    <div className="p-4">{filters}</div>
+                  </ScrollArea>
+                </SheetContent>
+              </Sheet>
+            ) : null}
+
+            <Select value={sort} onValueChange={(value) => setState({ sort: value })}>
+              <SelectTrigger size="sm" className="h-9 w-[160px]" aria-label="Sort by">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="newest">Newest first</SelectItem>
+                {showPrices ? (
+                  <>
+                    <SelectItem value="price_asc">Price: low to high</SelectItem>
+                    <SelectItem value="price_desc">Price: high to low</SelectItem>
+                  </>
+                ) : null}
+                <SelectItem value="name">Name A–Z</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {hasFilters ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {chips.map((chip) => (
+                <Badge
+                  key={chip.key}
+                  variant="secondary"
+                  className="gap-1 py-1 pr-1 font-normal"
+                >
+                  <span className="max-w-[180px] truncate">{chip.label}</span>
+                  <button
+                    type="button"
+                    className="rounded-full p-0.5 hover:bg-background/70"
+                    onClick={chip.onRemove}
+                    aria-label={`Remove filter ${chip.label}`}
+                  >
+                    <X className="size-3" />
+                  </button>
+                </Badge>
+              ))}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={clearAll}
+              >
+                Clear all
+              </Button>
+            </div>
+          ) : null}
+
+          {query.error ? (
+            <ErrorState error={query.error} onRetry={() => query.refetch()} />
+          ) : query.isLoading ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: Math.min(state.pageSize, 12) }).map((_, index) => (
+                <Skeleton key={index} className="aspect-[3/4] w-full" />
+              ))}
+            </div>
+          ) : query.data?.rows.length === 0 ? (
+            <EmptyState
+              icon={PackageSearch}
+              title="No products found"
+              description="Try a different search term or clear the filters."
+              className="rounded-lg border"
+              action={
+                hasFilters ? (
+                  <Button size="sm" variant="outline" onClick={clearAll}>
+                    Clear filters
+                  </Button>
+                ) : null
+              }
             />
-          </>
-        )}
+          ) : (
+            <>
+              <div
+                className={cn(
+                  "grid grid-cols-2 gap-3 transition-opacity sm:grid-cols-3 xl:grid-cols-4",
+                  query.isFetching && "opacity-60",
+                )}
+              >
+                {query.data?.rows.map((product) => (
+                  <PublicProductCard
+                    key={product.id}
+                    product={product}
+                    currencySymbol={currencySymbol}
+                  />
+                ))}
+              </div>
+
+              <DataTablePagination
+                page={state.page}
+                pageSize={state.pageSize}
+                pageCount={query.data?.pageCount ?? 1}
+                total={total}
+                onPageChange={(page) => {
+                  setState({ page }, { resetPage: false });
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
+}
+
+function findCategoryPath(
+  categories: PublicCategoryNode[],
+  slug: string,
+): PublicCategoryNode[] {
+  if (!slug) return [];
+
+  for (const category of categories) {
+    if (category.slug === slug) return [category];
+    const child = findCategoryPath(category.children, slug);
+    if (child.length > 0) return [category, ...child];
+  }
+
+  return [];
 }
 
 function CategoryFilterTree({

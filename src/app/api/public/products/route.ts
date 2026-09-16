@@ -12,7 +12,7 @@ const querySchema = z.object({
   maxPrice: z.string().optional(),
   sort: z.enum(["newest", "price_asc", "price_desc", "name"]).default("newest"),
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(48).default(24),
+  pageSize: z.coerce.number().int().min(1).max(48).default(20),
 });
 
 export const GET = publicRoute(async ({ searchParams }) => {

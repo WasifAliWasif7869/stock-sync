@@ -68,7 +68,7 @@ export interface PublicCatalogQuery {
 
 export async function listPublicProducts(query: PublicCatalogQuery, showPrices = false) {
   const page = Math.max(1, query.page ?? 1);
-  const pageSize = Math.min(48, Math.max(1, query.pageSize ?? 24));
+  const pageSize = Math.min(48, Math.max(1, query.pageSize ?? 20));
 
   const clauses: Prisma.ProductWhereInput[] = [PUBLIC_SCOPE];
 
