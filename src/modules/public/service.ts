@@ -116,6 +116,12 @@ export async function listPublicProducts(query: PublicCatalogQuery, showPrices =
   }
 
   const where: Prisma.ProductWhereInput = { AND: clauses };
+  const inStockWhere: Prisma.ProductWhereInput = {
+    AND: [...clauses, { stock: { gt: 0 } }],
+  };
+  const outOfStockWhere: Prisma.ProductWhereInput = {
+    AND: [...clauses, { stock: { lte: 0 } }],
+  };
 
   const sort = showPrices ? query.sort : query.sort === "name" ? "name" : "newest";
 
@@ -128,16 +134,37 @@ export async function listPublicProducts(query: PublicCatalogQuery, showPrices =
           ? { name: "asc" }
           : { createdAt: "desc" };
 
-  const [rows, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      select: publicSelect,
-      orderBy,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-    }),
+  const skip = (page - 1) * pageSize;
+  const [total, inStockTotal] = await Promise.all([
     prisma.product.count({ where }),
+    prisma.product.count({ where: inStockWhere }),
   ]);
+
+  const inStockTake = Math.min(pageSize, Math.max(0, inStockTotal - skip));
+  const outOfStockTake = query.availability === "in_stock" ? 0 : pageSize - inStockTake;
+
+  const [inStockRows, outOfStockRows] = await Promise.all([
+    inStockTake > 0
+      ? prisma.product.findMany({
+          where: inStockWhere,
+          select: publicSelect,
+          orderBy,
+          skip,
+          take: inStockTake,
+        })
+      : [],
+    outOfStockTake > 0
+      ? prisma.product.findMany({
+          where: outOfStockWhere,
+          select: publicSelect,
+          orderBy,
+          skip: Math.max(0, skip - inStockTotal),
+          take: outOfStockTake,
+        })
+      : [],
+  ]);
+
+  const rows = [...inStockRows, ...outOfStockRows];
 
   return {
     rows: rows.map((row) => toPublicProduct(row, showPrices)),
