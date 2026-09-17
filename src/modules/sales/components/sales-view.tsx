@@ -255,7 +255,7 @@ export function SalesView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Sales"
         description="Everything you have sold, with what was collected and the profit it made."

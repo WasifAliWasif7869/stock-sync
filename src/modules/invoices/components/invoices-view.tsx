@@ -204,7 +204,7 @@ export function InvoicesView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Invoices"
         description="Printable invoices raised against sales, with what is still outstanding."

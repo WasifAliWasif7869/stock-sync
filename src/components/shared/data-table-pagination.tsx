@@ -36,13 +36,13 @@ export function DataTablePagination({
   const to = Math.min(page * pageSize, total);
 
   return (
-    <div className="flex flex-col-reverse items-center gap-3 sm:flex-row sm:justify-between">
+    <div className="flex flex-col-reverse items-center gap-2 sm:flex-row sm:justify-between sm:gap-3">
       <p className="text-xs text-muted-foreground">
         {selectedCount > 0 ? `${formatNumber(selectedCount)} selected · ` : null}
         Showing {formatNumber(from)}–{formatNumber(to)} of {formatNumber(total)}
       </p>
 
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3 sm:gap-4">
         {onPageSizeChange ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">Rows</span>

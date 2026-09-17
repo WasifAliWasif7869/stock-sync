@@ -95,7 +95,7 @@ export function TransfersView() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Stock transfers"
         description="Move stock between branches. Both sides are recorded in one step."

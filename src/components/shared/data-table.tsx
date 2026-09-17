@@ -69,7 +69,11 @@ export interface DataTableProps<TData> {
   toolbar?: React.ReactNode;
   className?: string;
   stickyHeader?: boolean;
-  /** Fill the parent's height and scroll rows internally, pinning the pagination. */
+  /**
+   * Fill the parent's height and scroll rows internally, pinning the pagination.
+   * Only from `md` up — on a phone the rows flow into the page scroll instead,
+   * so the list is not squeezed into whatever the header and stats leave over.
+   */
   fillHeight?: boolean;
 }
 
@@ -122,18 +126,19 @@ export function DataTable<TData>({
   const columnCount = table.getVisibleLeafColumns().length || columns.length;
 
   return (
-    <div className={cn("flex flex-col gap-3", fillHeight && "min-h-0 flex-1", className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-3",
+        fillHeight && "md:min-h-0 md:flex-1",
+        className,
+      )}
+    >
       {toolbar}
 
       {error ? (
         <ErrorState error={error} onRetry={onRetry} />
       ) : isMobile && renderMobileRow ? (
-        <div
-          className={cn(
-            "relative overflow-hidden rounded-md border",
-            fillHeight && "min-h-0 flex-1 overflow-y-auto",
-          )}
-        >
+        <div className="relative overflow-hidden rounded-md border">
           {isLoading ? (
             <div className="divide-y">
               {Array.from({ length: 6 }).map((_, index) => (
@@ -182,10 +187,12 @@ export function DataTable<TData>({
         <div
           className={cn(
             "relative overflow-hidden rounded-md border",
-            fillHeight && "flex min-h-0 flex-1 flex-col",
+            fillHeight && "md:flex md:min-h-0 md:flex-1 md:flex-col",
           )}
         >
-          <Table containerClassName={cn(fillHeight && "min-h-0 flex-1 overflow-auto")}>
+          <Table
+            containerClassName={cn(fillHeight && "md:min-h-0 md:flex-1 md:overflow-auto")}
+          >
             <TableHeader
               className={cn(
                 "bg-muted/40",

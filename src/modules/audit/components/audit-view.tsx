@@ -144,7 +144,7 @@ export function AuditView() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Audit log"
         description="An append-only record of who changed what, and when."

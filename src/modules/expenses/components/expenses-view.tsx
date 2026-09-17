@@ -236,7 +236,7 @@ export function ExpensesView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Expenses"
         description="Running costs that sit between gross profit and net profit."

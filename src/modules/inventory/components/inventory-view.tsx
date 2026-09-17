@@ -201,17 +201,22 @@ export function InventoryView() {
   const summary = query.data?.summary;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Inventory"
         description="Quantities on hand with what they cost you and what they could earn."
         actions={
-          can("inventory.adjust") ? (
-            <Button size="sm" onClick={() => setAdjusting(true)}>
-              <SlidersHorizontal className="size-4" />
-              Adjust stock
+          <>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/dashboard/inventory/movements">View movements</Link>
             </Button>
-          ) : null
+            {can("inventory.adjust") ? (
+              <Button size="sm" onClick={() => setAdjusting(true)}>
+                <SlidersHorizontal className="size-4" />
+                Adjust stock
+              </Button>
+            ) : null}
+          </>
         }
       />
 
@@ -323,7 +328,7 @@ export function InventoryView() {
               />
             </div>
 
-            <div className="w-full sm:w-[220px]">
+            <div className="min-w-[calc(50%-0.25rem)] flex-1 sm:w-[220px] sm:min-w-0 sm:flex-none">
               <CategoryCombobox
                 value={state.categoryId || null}
                 onChange={(value) => setState({ categoryId: value ?? "" })}
@@ -349,10 +354,6 @@ export function InventoryView() {
                 <SelectItem value="out_of_stock">Out of stock</SelectItem>
               </SelectContent>
             </Select>
-
-            <Button variant="outline" size="sm" className="h-9 sm:h-8" asChild>
-              <Link href="/dashboard/inventory/movements">View movements</Link>
-            </Button>
           </div>
         }
       />

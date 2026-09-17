@@ -210,7 +210,7 @@ export function MovementsView() {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4">
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1">
       <PageHeader
         title="Stock movements"
         description="An immutable trail of every quantity change, with who made it and why."
