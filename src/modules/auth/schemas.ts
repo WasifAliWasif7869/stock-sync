@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ROLES } from "@/lib/permissions";
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address."),
@@ -29,3 +30,13 @@ export const profileSchema = z.object({
 });
 
 export type ProfileInput = z.infer<typeof profileSchema>;
+
+export const PREVIEWABLE_ROLES = [
+  ROLES.MANAGER.name,
+  ROLES.STAFF.name,
+  ROLES.SHOPKEEPER.name,
+] as const;
+
+export const previewRoleSchema = z.object({
+  role: z.enum(PREVIEWABLE_ROLES),
+});

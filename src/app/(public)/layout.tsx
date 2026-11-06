@@ -10,6 +10,7 @@ import { getSettings } from "@/modules/settings/service";
 import { listPublicCategories } from "@/modules/public/service";
 import { PublicNav } from "@/modules/public/components/public-nav";
 import { Button } from "@/components/ui/button";
+import { RolePreviewBanner } from "@/components/layout/role-preview-banner";
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getSiteBranding();
@@ -40,6 +41,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-svh flex-col">
+      {user?.previewingFrom ? <RolePreviewBanner roleLabel={user.role.label} /> : null}
       <header className="safe-top sticky top-0 z-30 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-3 px-4">
           <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold">

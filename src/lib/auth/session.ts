@@ -2,19 +2,23 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import { hasPermission, type PermissionKey } from "@/lib/permissions";
+import { hasPermission, ROLES, type PermissionKey } from "@/lib/permissions";
 
 export const SESSION_COOKIE = "stocksync_session";
+export const PREVIEW_ROLE_COOKIE = "stocksync_preview_role";
 const SESSION_TTL_DAYS = 14;
+
+type SessionRole = { id: string; name: string; label: string };
 
 export interface SessionUser {
   id: string;
   name: string;
   email: string;
   avatarKey: string | null;
-  role: { id: string; name: string; label: string };
+  role: SessionRole;
   branch: { id: string; name: string; code: string } | null;
   permissions: PermissionKey[];
+  previewingFrom: SessionRole | null;
 }
 
 const hashToken = (token: string): string =>
@@ -65,6 +69,22 @@ export async function destroySession(): Promise<void> {
       .catch(() => undefined);
   }
   store.delete(SESSION_COOKIE);
+  store.delete(PREVIEW_ROLE_COOKIE);
+}
+
+export async function setPreviewRole(roleName: string): Promise<void> {
+  const store = await cookies();
+  store.set(PREVIEW_ROLE_COOKIE, roleName, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: env.isProduction,
+    path: "/",
+  });
+}
+
+export async function clearPreviewRole(): Promise<void> {
+  const store = await cookies();
+  store.delete(PREVIEW_ROLE_COOKIE);
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
@@ -91,20 +111,44 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
   if (!session.user.isActive) return null;
 
-  return {
+  const actualRole: SessionRole = {
+    id: session.user.role.id,
+    name: session.user.role.name,
+    label: session.user.role.label,
+  };
+  const user: SessionUser = {
     id: session.user.id,
     name: session.user.name,
     email: session.user.email,
     avatarKey: session.user.avatarKey,
-    role: {
-      id: session.user.role.id,
-      name: session.user.role.name,
-      label: session.user.role.label,
-    },
+    role: actualRole,
     branch: session.user.branch,
     permissions: session.user.role.permissions.map(
       (rp) => rp.permission.key as PermissionKey,
     ),
+    previewingFrom: null,
+  };
+
+  const previewName = store.get(PREVIEW_ROLE_COOKIE)?.value;
+  if (
+    actualRole.name !== ROLES.ADMIN.name ||
+    !previewName ||
+    previewName === actualRole.name
+  ) {
+    return user;
+  }
+
+  const previewRole = await prisma.role.findUnique({
+    where: { name: previewName },
+    include: { permissions: { include: { permission: true } } },
+  });
+  if (!previewRole) return user;
+
+  return {
+    ...user,
+    role: { id: previewRole.id, name: previewRole.name, label: previewRole.label },
+    permissions: previewRole.permissions.map((rp) => rp.permission.key as PermissionKey),
+    previewingFrom: actualRole,
   };
 }
 

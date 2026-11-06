@@ -9,6 +9,7 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { OfflineIndicator } from "@/components/pwa/offline-indicator";
 import { InstallPromptProvider } from "@/components/pwa/install-prompt-provider";
 import { BranchProvider } from "@/components/layout/branch-context";
+import { RolePreviewBanner } from "@/components/layout/role-preview-banner";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 export default async function DashboardLayout({ children }: LayoutProps<"/dashboard">) {
@@ -33,6 +34,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/dashbo
             <SidebarInset className="h-svh min-w-0 overflow-hidden">
               <div className="safe-top z-30 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
                 <OfflineIndicator />
+                {user.previewingFrom ? (
+                  <RolePreviewBanner roleLabel={user.role.label} />
+                ) : null}
                 <AppHeader />
               </div>
               {/* Bottom padding clears the mobile tab bar and the iOS home indicator. */}

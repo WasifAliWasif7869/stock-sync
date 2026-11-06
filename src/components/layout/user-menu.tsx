@@ -2,11 +2,20 @@
 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useMutation } from "@tanstack/react-query";
-import { ChevronsUpDown, ExternalLink, LogOut, Settings2, UserRound } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  ChevronsUpDown,
+  ExternalLink,
+  Eye,
+  LogOut,
+  Settings2,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api-client";
 import { initials } from "@/lib/format";
+import { ROLES } from "@/lib/permissions";
+import { PREVIEWABLE_ROLES } from "@/modules/auth/schemas";
 import { useSession } from "@/components/layout/session-context";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -15,6 +24,9 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -26,6 +38,7 @@ import {
 
 export function UserMenu() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { user } = useSession();
   const { isMobile } = useSidebar();
 
@@ -37,6 +50,19 @@ export function UserMenu() {
     },
     onError: () => toast.error("Could not sign you out. Please try again."),
   });
+
+  const previewRole = useMutation({
+    mutationFn: (role: (typeof PREVIEWABLE_ROLES)[number]) =>
+      api.post("/api/auth/preview-role", { role }),
+    onSuccess: () => {
+      queryClient.clear();
+      router.replace("/dashboard");
+      router.refresh();
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const canPreviewRoles = user.role.name === ROLES.ADMIN.name && !user.previewingFrom;
 
   return (
     <SidebarMenu>
@@ -94,6 +120,25 @@ export function UserMenu() {
                 Public catalog
               </Link>
             </DropdownMenuItem>
+            {canPreviewRoles ? (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Eye className="size-4" />
+                  View as role
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {PREVIEWABLE_ROLES.map((role) => (
+                    <DropdownMenuItem
+                      key={role}
+                      disabled={previewRole.isPending}
+                      onSelect={() => previewRole.mutate(role)}
+                    >
+                      {ROLES[role].label}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            ) : null}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
