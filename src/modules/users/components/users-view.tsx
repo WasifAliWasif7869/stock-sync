@@ -96,17 +96,17 @@ export function UsersView() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={canManageAll ? "Users & roles" : "Shop keepers"}
+        title={canManageAll ? "Users & roles" : "Users"}
         description={
           canManageAll
             ? "Who can sign in, and exactly what each role is allowed to do."
-            : "Trade accounts that can sign in to see catalog prices."
+            : "Manager, staff and shop keeper accounts."
         }
         actions={
           canManage ? (
             <Button size="sm" onClick={() => setEditing("new")}>
               <Plus className="size-4" />
-              {canManageAll ? "New user" : "New shop keeper"}
+              New user
             </Button>
           ) : null
         }

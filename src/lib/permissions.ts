@@ -72,7 +72,7 @@ export const PERMISSIONS = {
   "user.manage": { group: "Administration", label: "Manage users" },
   "user.shopkeeper": {
     group: "Administration",
-    label: "Manage shop keeper accounts",
+    label: "Manage manager, staff & shop keeper accounts",
   },
   "role.manage": { group: "Administration", label: "Manage roles & permissions" },
   "settings.view": { group: "Administration", label: "View settings" },

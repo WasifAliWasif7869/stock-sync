@@ -4,7 +4,11 @@ import { hashPassword } from "@/lib/auth/password";
 import { ROLES } from "@/lib/permissions";
 import type { UserCreateInput, UserUpdateInput } from "@/modules/users/schemas";
 
-const SHOPKEEPER = ROLES.SHOPKEEPER.name;
+const MANAGEABLE_ROLES: string[] = [
+  ROLES.MANAGER.name,
+  ROLES.STAFF.name,
+  ROLES.SHOPKEEPER.name,
+];
 
 /**
  * Managers hold `user.shopkeeper` rather than `user.manage`: they may create and
@@ -12,19 +16,19 @@ const SHOPKEEPER = ROLES.SHOPKEEPER.name;
  * Every entry point passes `canManageAll` so the restriction is enforced on the
  * server rather than by hiding a role in the dialog.
  */
-const assertShopkeeperRole = async (roleId: string) => {
+const assertManageableRole = async (roleId: string) => {
   const role = await prisma.role.findUnique({
     where: { id: roleId },
     select: { name: true },
   });
-  if (role?.name !== SHOPKEEPER) {
-    throw new ForbiddenError("You may only create shop keeper accounts.");
+  if (!role || !MANAGEABLE_ROLES.includes(role.name)) {
+    throw new ForbiddenError("You may only assign manager, staff or shop keeper roles.");
   }
 };
 
 export async function listUsers(canManageAll: boolean) {
   const users = await prisma.user.findMany({
-    where: canManageAll ? {} : { role: { name: SHOPKEEPER } },
+    where: canManageAll ? {} : { role: { name: { in: MANAGEABLE_ROLES } } },
     orderBy: [{ isActive: "desc" }, { name: "asc" }],
     select: {
       id: true,
@@ -50,7 +54,7 @@ export async function listUsers(canManageAll: boolean) {
 
 export async function listRoles(canManageAll: boolean) {
   const roles = await prisma.role.findMany({
-    where: canManageAll ? {} : { name: SHOPKEEPER },
+    where: canManageAll ? {} : { name: { in: MANAGEABLE_ROLES } },
     orderBy: { name: "asc" },
     include: {
       permissions: { include: { permission: true } },
@@ -74,7 +78,7 @@ export async function listRoles(canManageAll: boolean) {
 }
 
 export async function createUser(input: UserCreateInput, canManageAll: boolean) {
-  if (!canManageAll) await assertShopkeeperRole(input.roleId);
+  if (!canManageAll) await assertManageableRole(input.roleId);
 
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) throw new ConflictError("An account with that email already exists.");
@@ -106,10 +110,12 @@ export async function updateUser(
   if (!user) throw new NotFoundError("User not found.");
 
   if (!canManageAll) {
-    if (user.role.name !== SHOPKEEPER) {
-      throw new ForbiddenError("You may only edit shop keeper accounts.");
+    if (!MANAGEABLE_ROLES.includes(user.role.name)) {
+      throw new ForbiddenError(
+        "You may only edit manager, staff or shop keeper accounts.",
+      );
     }
-    if (input.roleId) await assertShopkeeperRole(input.roleId);
+    if (input.roleId) await assertManageableRole(input.roleId);
   }
 
   // Guard against locking everyone out of administration.
@@ -168,8 +174,10 @@ export async function deleteUser(
   });
   if (!user) throw new NotFoundError("User not found.");
 
-  if (!canManageAll && user.role.name !== SHOPKEEPER) {
-    throw new ForbiddenError("You may only delete shop keeper accounts.");
+  if (!canManageAll && !MANAGEABLE_ROLES.includes(user.role.name)) {
+    throw new ForbiddenError(
+      "You may only delete manager, staff or shop keeper accounts.",
+    );
   }
 
   if (
