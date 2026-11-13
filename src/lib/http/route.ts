@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodType, type z } from "zod";
-import { getSessionUser, type SessionUser } from "@/lib/auth/session";
+import { constantTimeEqual, getSessionUser, type SessionUser } from "@/lib/auth/session";
+import { env } from "@/lib/env";
 import {
   AppError,
   ForbiddenError,
@@ -142,6 +143,32 @@ export function publicRoute<P = Record<string, string>>(
 ) {
   return async (request: Request, args?: NextRouteArgs<P>): Promise<NextResponse> => {
     try {
+      const params = args?.params ? await args.params : ({} as P);
+      const url = new URL(request.url);
+      const result = await handler({ request, params, searchParams: url.searchParams });
+      if (result instanceof NextResponse) return result;
+      return json(result ?? { ok: true });
+    } catch (error) {
+      return apiError(error);
+    }
+  };
+}
+
+/**
+ * For other StockSync services (the finance app) rather than people. Identity
+ * is a shared bearer token, so there is no user, no permissions and no cookie.
+ */
+export function serviceRoute<P = Record<string, string>>(
+  handler: (ctx: PublicRouteContext<P>) => Promise<NextResponse | unknown>,
+) {
+  return async (request: Request, args?: NextRouteArgs<P>): Promise<NextResponse> => {
+    try {
+      const expected = env.integrationToken;
+      const header = request.headers.get("authorization") ?? "";
+      const presented = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+      if (!expected || !presented || !constantTimeEqual(expected, presented)) {
+        throw new UnauthorizedError("A valid integration token is required.");
+      }
       const params = args?.params ? await args.params : ({} as P);
       const url = new URL(request.url);
       const result = await handler({ request, params, searchParams: url.searchParams });

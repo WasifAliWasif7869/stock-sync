@@ -19,6 +19,7 @@
     "db:push": "prisma db push",
     "db:bootstrap": "tsx scripts/bootstrap.ts",
     "db:sync-roles": "tsx scripts/sync-roles.ts",
+    "db:backup-prod": "./scripts/backup-prod.sh",
     "storage:gc": "tsx scripts/storage-gc.ts",
     "db:reset-data": "tsx scripts/reset-data.ts",
     "db:studio": "prisma studio",

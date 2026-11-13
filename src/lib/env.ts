@@ -65,6 +65,10 @@ export const env = {
   get isProduction() {
     return process.env.NODE_ENV === "production";
   },
+  /** Shared secret other StockSync services present as a bearer token. */
+  get integrationToken() {
+    return optional("INTEGRATION_TOKEN");
+  },
   storage: {
     get driver() {
       return (optional("STORAGE_DRIVER") ?? "r2") as "r2" | "local";

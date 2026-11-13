@@ -578,3 +578,22 @@ into a Prisma `where` object (`src/lib/filters/build.ts`). No SQL ever crosses t
 network, and filtering by a field you lack permission for is rejected.
 
 Filters can be saved per user, or shared with everyone by an admin.
+
+## Integration API
+
+Other StockSync services (the separate `stock-sync-finance` app) read shop data
+through `/api/integration/*`. Every request carries `Authorization: Bearer
+$INTEGRATION_TOKEN`; with the variable unset the endpoints answer 401.
+
+| Endpoint | Returns |
+| --- | --- |
+| `POST /api/integration/auth/login` | Verifies an email + password and returns the user profile |
+| `GET /api/integration/users` | Every account with role and home branch |
+| `GET /api/integration/branches` | Branches |
+| `GET /api/integration/inventory/valuation?branchId=` | Stock value at cost and selling price for one branch |
+| `GET /api/integration/inventory/items?branchId=&q=&page=` | Itemised stock, same shape as `/api/inventory` |
+| `GET /api/integration/documents?type=purchase\|sale&id=&since=&branchId=` | Completed, paid purchases or sales |
+| `GET /api/integration/settings` | Business name and currency |
+
+Generate the token with `openssl rand -hex 32` and set the same value as
+`STOCKSYNC_API_TOKEN` in the finance app.
