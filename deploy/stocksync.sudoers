@@ -1,0 +1,1 @@
+stocksync ALL=(root) NOPASSWD: /usr/bin/systemctl restart stocksync

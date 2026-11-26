@@ -1,0 +1,97 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, typecheck, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: verify-${{ github.ref }}
+      cancel-in-progress: true
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL || 'https://ci.invalid' }}
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+      SESSION_SECRET: ci-build-only
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx prisma generate
+
+      - run: npm run lint
+
+      - run: npm run typecheck
+
+      - run: npm run build
+
+      - name: Package build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: tar --exclude=.next/cache -czf next-build.tgz .next
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: next-build
+          path: next-build.tgz
+          retention-days: 7
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to server
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: [self-hosted, stocksync]
+    timeout-minutes: 30
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      APP_DIR: ${{ vars.APP_DIR || '/srv/stocksync' }}
+      HEALTH_URL: ${{ vars.HEALTH_URL || 'http://127.0.0.1:3000/api/health' }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: next-build
+          path: ${{ runner.temp }}/next-build
+
+      - name: Update code to ${{ github.sha }}
+        run: |
+          cd "$APP_DIR"
+          git fetch --quiet origin
+          git merge --ff-only "$GITHUB_SHA"
+
+      - name: Deploy
+        run: |
+          cd "$APP_DIR"
+          ./scripts/deploy.sh "$RUNNER_TEMP/next-build/next-build.tgz"
+
+      - name: Health check
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 5 "$HEALTH_URL" > /dev/null; then
+              echo "Healthy after $attempt attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::$HEALTH_URL did not respond with 2xx within 60s"
+          systemctl --no-pager status stocksync || true
+          exit 1

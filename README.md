@@ -389,6 +389,68 @@ sudo -u stocksync ./scripts/deploy.sh
 Pull, `npm ci`, `prisma migrate deploy`, build, restart — in that order, so the
 schema is always ready before the new code serves traffic.
 
+### Automatic deploys (GitHub Actions)
+
+`.github/workflows/ci-cd.yml` has two jobs:
+
+| Job      | Runs on                             | When                                                  | Does                                                                                     |
+| -------- | ----------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `verify` | GitHub-hosted Ubuntu                | Every PR and push to `main`                           | `npm ci`, lint, typecheck, production build; on `main` it uploads `.next` as an artifact |
+| `deploy` | A self-hosted runner on your server | Push to `main` after `verify` passes, or a manual run | Checks out the commit, `scripts/deploy.sh <artifact>`, then polls `/api/health`          |
+
+The deploy job runs **on the server itself** through a self-hosted runner. The
+runner connects out to GitHub, so the server needs no public IP, open SSH port or
+port forwarding. That makes it suitable for a machine on a home or office network.
+It deploys the exact commit that passed `verify`, not whatever `main` points at
+when the job starts.
+
+The server never builds. `next build` needs far more memory than serving does,
+so the build happens on GitHub and the server only unpacks it. Given an archive,
+`deploy.sh` runs `npm ci` only when `package-lock.json` changed, applies
+migrations, swaps the new `.next` into place and restarts. Run without an
+argument, it still pulls and builds locally as before.
+
+`NEXT_PUBLIC_APP_URL` is baked into the client bundle at build time, so set it as
+a repository variable (Settings → Secrets and variables → Actions → Variables).
+The build uses placeholder database values and never connects to the database.
+
+One-time setup on the server, after the steps above:
+
+```bash
+# 1. Let the stocksync user restart the service without a password
+sudo cp deploy/stocksync.sudoers /etc/sudoers.d/stocksync
+sudo chmod 440 /etc/sudoers.d/stocksync
+sudo visudo -cf /etc/sudoers.d/stocksync
+
+# 2. Make sure the server's clone can fetch without prompting
+#    (private repo: add a read-only deploy key under Settings → Deploy keys)
+sudo -u stocksync git -C /srv/stocksync fetch origin
+
+# 3. Install the runner as the stocksync user. Copy the download URL and token from
+#    GitHub → Settings → Actions → Runners → New self-hosted runner → Linux
+sudo mkdir -p /opt/actions-runner && sudo chown stocksync:stocksync /opt/actions-runner
+cd /opt/actions-runner
+sudo -u stocksync curl -o runner.tar.gz -L <download-url-from-github>
+sudo -u stocksync tar xzf runner.tar.gz
+sudo -u stocksync ./config.sh --url https://github.com/<owner>/<repo> \
+  --token <token-from-github> --labels stocksync --name stocksync-server --unattended
+sudo ./svc.sh install stocksync
+sudo ./svc.sh start
+```
+
+The runner must have the `stocksync` label, because the deploy job targets
+`[self-hosted, stocksync]`. If the app is not in `/srv/stocksync` or not on port
+3000, set the `APP_DIR` or `HEALTH_URL` repository variables under
+Settings → Secrets and variables → Actions → Variables.
+
+> **Every merge to `main` runs `prisma migrate deploy` against the database in the
+> server's `.env`.** Rehearse migrations locally first. To approve each deploy by
+> hand, add required reviewers to the `production` environment under
+> Settings → Environments.
+>
+> **Keep the repository private** while a self-hosted runner is attached. On a
+> public repo, a pull request from a fork can run code on your server.
+
 ### Running it elsewhere
 
 Nothing ties the app to a VPS. It is a standard Next.js app with a Postgres
