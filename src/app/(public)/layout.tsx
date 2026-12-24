@@ -11,6 +11,7 @@ import { listPublicCategories } from "@/modules/public/service";
 import { PublicNav } from "@/modules/public/components/public-nav";
 import { Button } from "@/components/ui/button";
 import { RolePreviewBanner } from "@/components/layout/role-preview-banner";
+import { ThemeToggle } from "@/components/layout/theme-toggle";
 
 export async function generateMetadata(): Promise<Metadata> {
   const branding = await getSiteBranding();
@@ -69,6 +70,7 @@ export default async function PublicLayout({ children }: LayoutProps<"/">) {
             <Button size="sm" variant={user ? "default" : "outline"} asChild>
               <Link href={destination.href}>{destination.label}</Link>
             </Button>
+            <ThemeToggle />
           </div>
         </div>
       </header>
